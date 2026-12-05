@@ -31,7 +31,7 @@ export function createUI(state, callbacks) {
     gemInventoryList: document.getElementById("gem-inventory-list"),
     clearModal: document.getElementById("clear-modal"),
     clearBanner: document.getElementById("clear-banner"),
-    clearStageName: document.getElementById("clear-stage-name"),
+    clearStageName: document.getElementById("clear-modal-title"),
     clearSummaryText: document.getElementById("clear-summary-text"),
     rewardGemBox: document.getElementById("reward-gem-box"),
     rewardGemIcon: document.getElementById("reward-gem-icon"),
