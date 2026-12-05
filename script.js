@@ -1,0 +1,512 @@
+import {
+  SLOT_COUNT,
+  DEFAULT_INITIAL_GEMS,
+  DEFAULT_DUNGEONS,
+  state,
+  wait,
+  loadJsonSafe,
+  getDungeonProgress,
+  saveGameProgress,
+  loadSavedProgress,
+  clearSavedProgress,
+  getAffinityMultiplier
+} from "./state.js";
+import { createUI } from "./ui.js";
+import { createBoardController } from "./board.js";
+
+const puzzleBoardEl = document.getElementById("puzzle-board");
+
+let boardCtrl = null;
+
+const ui = createUI(state, {
+  onSelectDungeon(dungeonIdx) {
+    selectDungeonAndStart(dungeonIdx);
+  },
+  onReturnTitle() {
+    boardCtrl?.stopMoveTimer();
+    state.turnTimerActive = false;
+    state.draggingIndex = null;
+    state.slotDraggingIndex = null;
+  },
+  onSlotDragStarted() {
+    boardCtrl?.startMoveTimer(() => boardCtrl.commitTurnAction());
+  },
+  onEquipGem(slotIdx, gemId) {
+    if (state.slots.some((s) => s && s.id === gemId)) return;
+    const baseGem = state.gemMap.get(gemId);
+    if (baseGem) {
+      state.slots[slotIdx] = { ...baseGem };
+    }
+  },
+  onUnequipSlot(slotIdx) {
+    state.slots[slotIdx] = null;
+  },
+  onClearAllSlots() {
+    state.slots.fill(null);
+  },
+  onDeckSaved() {
+    saveGameProgress();
+  },
+  onNextStage() {
+    const isFinalStage = state.stageIndex >= state.stages.length - 1;
+    if (isFinalStage) {
+      ui.showStartScreen();
+      ui.openDungeonModal();
+      state.isBusy = false;
+      return;
+    }
+    startStage(state.stageIndex + 1);
+    state.isBusy = false;
+  },
+  onResetSave() {
+    resetAllProgress({ returnToTitle: true });
+  }
+});
+
+boardCtrl = createBoardController(puzzleBoardEl, ui, resolveTurn);
+
+function buildNormalizedSlots(rawEquippedIds) {
+  const seenIds = new Set();
+  const result = new Array(SLOT_COUNT).fill(null);
+
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    const gemId = Array.isArray(rawEquippedIds) ? rawEquippedIds[i] : null;
+    if (!gemId || !state.gemMap.has(gemId) || seenIds.has(gemId)) continue;
+    seenIds.add(gemId);
+    result[i] = { ...state.gemMap.get(gemId) };
+  }
+  return result;
+}
+
+async function init() {
+  const [data, monstersData, gemsData, stagesData] = await Promise.all([
+    loadJsonSafe("./data.json"),
+    loadJsonSafe("./monsters.json"),
+    loadJsonSafe("./gems.json"),
+    loadJsonSafe("./stages.json", { dungeons: DEFAULT_DUNGEONS })
+  ]);
+
+  if (!data || !monstersData || !gemsData) {
+    ui.setLog("データファイル(data/monsters/gems.json)の読み込みに失敗しました");
+    return;
+  }
+
+  state.config = data;
+  state.cols = data.board.cols;
+  state.rows = data.board.rows;
+  state.moveTimeSec = data.board.moveTimeSec ?? 5.0;
+  state.attrKeys = Object.keys(data.attributes);
+
+  monstersData.monsters.forEach((m) => state.monsterMap.set(m.id, m));
+  gemsData.gems.forEach((g) => state.gemMap.set(g.id, g));
+
+  if (Array.isArray(stagesData?.dungeons) && stagesData.dungeons.length > 0) {
+    state.dungeons = stagesData.dungeons;
+  } else if (Array.isArray(stagesData?.stages)) {
+    state.dungeons = [
+      {
+        id: "dungeon_tutorial",
+        name: "ダンジョン1：始まりの試練",
+        badge: "TUTORIAL",
+        description: "",
+        stages: stagesData.stages
+      }
+    ];
+  } else {
+    state.dungeons = DEFAULT_DUNGEONS;
+  }
+
+  state.playerMaxHp = data.player.maxHp;
+  state.playerHp = data.player.maxHp;
+
+  const saved = loadSavedProgress();
+  const validSavedOwned = Array.isArray(saved?.ownedGemIds)
+    ? [...new Set(saved.ownedGemIds.filter((id) => state.gemMap.has(id)))]
+    : [];
+
+  if (validSavedOwned.length > 0) {
+    state.ownedGemIds = validSavedOwned;
+    state.slots = buildNormalizedSlots(saved.equippedGemIds);
+    state.dungeonProgress = saved.dungeonProgress || {};
+  } else {
+    applyInitialLoadout();
+    state.dungeonProgress = {};
+    saveGameProgress();
+  }
+
+  boardCtrl.bindBoardEvents();
+  ui.showStartScreen();
+}
+
+function applyInitialLoadout() {
+  const initialIds =
+    state.config?.initialEquippedGemIds ??
+    state.config?.equippedGemIds ??
+    DEFAULT_INITIAL_GEMS;
+
+  state.ownedGemIds = [
+    ...new Set(initialIds.filter((id) => id !== null && state.gemMap.has(id)))
+  ];
+  state.slots = buildNormalizedSlots(initialIds);
+}
+
+function resetAllProgress({ returnToTitle = false } = {}) {
+  clearSavedProgress();
+  applyInitialLoadout();
+  state.dungeonIndex = 0;
+  state.dungeonProgress = {};
+  state.stageIndex = 0;
+  state.damageReduction = 0;
+  state.turnTimerActive = false;
+  state.isBusy = false;
+  saveGameProgress();
+
+  if (returnToTitle) {
+    ui.showStartScreen();
+  }
+}
+
+function selectDungeonAndStart(dungeonIdx) {
+  const dungeon = state.dungeons[dungeonIdx];
+  if (!dungeon) return;
+
+  state.dungeonIndex = dungeonIdx;
+  state.stages = dungeon.stages;
+
+  const prog = getDungeonProgress(dungeon.id);
+  const startIdx = prog.cleared
+    ? 0
+    : Math.max(0, Math.min(state.stages.length - 1, prog.stageIndex ?? 0));
+
+  ui.showGameScreen();
+  startStage(startIdx);
+  state.isBusy = false;
+}
+
+function startStage(stageIdx) {
+  state.stageIndex = stageIdx;
+  state.encounterIndex = 0;
+  state.stageExp = 0;
+  state.stageGold = 0;
+  state.playerHp = state.playerMaxHp;
+  state.damageReduction = 0;
+  state.turnTimerActive = false;
+
+  const dungeon = state.dungeons[state.dungeonIndex];
+  const prevProg = getDungeonProgress(dungeon.id);
+  state.dungeonProgress[dungeon.id] = {
+    stageIndex: stageIdx,
+    cleared: prevProg.cleared
+  };
+
+  const stage = state.stages[state.stageIndex];
+  spawnEncounter(stage.encounters[0]);
+  boardCtrl.createInitialBoard();
+  renderAll();
+  saveGameProgress();
+
+  ui.setLog(stage.description || `${stage.name} 開始！`);
+}
+
+function spawnEncounter(encounterEntry) {
+  const monsterIds = Array.isArray(encounterEntry) ? encounterEntry : [encounterEntry];
+  state.enemies = monsterIds
+    .map((id) => state.monsterMap.get(id))
+    .filter(Boolean)
+    .map((base) => ({
+      ...base,
+      hp: base.maxHp,
+      currentTurn: base.initialTurn ?? base.turnInterval,
+      rewardClaimed: false
+    }));
+  state.targetEnemyIndex = 0;
+}
+
+function getActiveTargetIndex() {
+  if (
+    state.enemies[state.targetEnemyIndex] &&
+    state.enemies[state.targetEnemyIndex].hp > 0
+  ) {
+    return state.targetEnemyIndex;
+  }
+  const firstAlive = state.enemies.findIndex((e) => e.hp > 0);
+  if (firstAlive !== -1) {
+    state.targetEnemyIndex = firstAlive;
+  }
+  return firstAlive;
+}
+
+function areAllEnemiesDefeated() {
+  return state.enemies.length > 0 && state.enemies.every((e) => e.hp <= 0);
+}
+
+function renderAll() {
+  ui.renderBattleDialog();
+  ui.renderManaPool();
+  ui.renderSpellSlots();
+  ui.renderPlayerHp();
+  ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+  boardCtrl.renderBoard();
+}
+
+async function resolveTurn() {
+  state.isBusy = true;
+  let waitForClearModal = false;
+
+  try {
+    const totalCombo = await boardCtrl.resolveMatchesAndCascade();
+
+    if (totalCombo > 0) {
+      waitForClearModal = await executeAmuletSequence(totalCombo);
+    } else {
+      ui.setLog("コンボなし。敵のターンが進んだ！");
+      await wait(350);
+    }
+
+    ui.hideCombo();
+    state.manaPool = { fire: 0, water: 0, nature: 0, light: 0, dark: 0 };
+    ui.renderManaPool();
+    ui.renderSpellSlots();
+
+    if (!waitForClearModal && !areAllEnemiesDefeated()) {
+      await advanceEnemyTurns();
+    }
+  } catch (err) {
+    console.error("ターン処理中にエラーが発生しました:", err);
+    ui.setLog(`エラー発生: ${err.message}`);
+    waitForClearModal = false;
+  } finally {
+    if (!waitForClearModal) {
+      state.isBusy = false;
+    }
+  }
+}
+
+function applyAoeDamage(gem, tileScale, comboMultiplier) {
+  let hitCount = 0;
+  state.enemies.forEach((enemy, idx) => {
+    if (enemy.hp <= 0) return;
+    const affinityMult = getAffinityMultiplier(gem.attributes, enemy.attribute);
+    const rawPower = Math.round(
+      gem.basePower * tileScale * comboMultiplier * affinityMult
+    );
+    const damage = Math.max(1, rawPower - enemy.defense);
+    enemy.hp = Math.max(0, enemy.hp - damage);
+    ui.flashEnemyHit(idx);
+    hitCount++;
+
+    if (enemy.hp === 0 && !enemy.rewardClaimed) {
+      enemy.rewardClaimed = true;
+      state.stageExp += enemy.exp;
+      state.stageGold += enemy.gold;
+    }
+  });
+  getActiveTargetIndex();
+  return hitCount;
+}
+
+async function executeAmuletSequence(totalCombo) {
+  const slotStates = new Array(state.slots.length).fill("");
+  const comboMultiplier = 1 + (totalCombo - 1) * 0.1;
+
+  for (let i = 0; i < state.slots.length; i++) {
+    const gem = state.slots[i];
+    if (!gem) continue;
+    if (areAllEnemiesDefeated()) break;
+
+    const reqEntries = Object.entries(gem.requirements);
+    const canActivate = reqEntries.every(
+      ([attr, minCount]) => (state.manaPool[attr] || 0) >= minCount
+    );
+
+    if (!canActivate) {
+      slotStates[i] = "fizzled";
+      ui.renderSpellSlots(slotStates);
+      ui.setLog(`スロット${i + 1}【${gem.name}】マナ不足で不発！`);
+      await wait(360);
+      continue;
+    }
+
+    let consumedTotal = 0;
+    let minRequiredTotal = 0;
+
+    reqEntries.forEach(([attr, minCount]) => {
+      consumedTotal += state.manaPool[attr];
+      minRequiredTotal += minCount;
+      state.manaPool[attr] = 0;
+    });
+
+    ui.renderManaPool();
+
+    const extraTiles = Math.max(0, consumedTotal - minRequiredTotal);
+    const tileScale = 1 + extraTiles * 0.25;
+
+    slotStates[i] = "casting";
+    ui.renderSpellSlots(slotStates);
+
+    if (gem.type === "attack") {
+      const targetIdx = getActiveTargetIndex();
+      const targetEnemy = state.enemies[targetIdx];
+      if (targetEnemy) {
+        const affinityMult = getAffinityMultiplier(gem.attributes, targetEnemy.attribute);
+        const rawPower = Math.round(
+          gem.basePower * tileScale * comboMultiplier * affinityMult
+        );
+        const damage = Math.max(1, rawPower - targetEnemy.defense);
+        targetEnemy.hp = Math.max(0, targetEnemy.hp - damage);
+        ui.flashEnemyHit(targetIdx);
+
+        const affinityTag =
+          affinityMult > 1 ? "【弱点1.5倍!】" : affinityMult < 1 ? "【半減0.5倍】" : "";
+        ui.setLog(
+          `[${i + 1}] ${gem.name}発動！${targetEnemy.name}に${affinityTag} ${damage}ダメージ！`
+        );
+
+        if (targetEnemy.hp === 0 && !targetEnemy.rewardClaimed) {
+          targetEnemy.rewardClaimed = true;
+          state.stageExp += targetEnemy.exp;
+          state.stageGold += targetEnemy.gold;
+          getActiveTargetIndex();
+        }
+      }
+    } else if (gem.type === "aoe") {
+      const hitCount = applyAoeDamage(gem, tileScale, comboMultiplier);
+      ui.setLog(`[${i + 1}] ${gem.name}発動！敵全体（${hitCount}体）に全体攻撃！`);
+    } else if (gem.type === "aoe_heal") {
+      const hitCount = applyAoeDamage(gem, tileScale, comboMultiplier);
+      const rawHeal = Math.round((gem.healPower ?? 150) * tileScale * comboMultiplier);
+      state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
+      ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！`);
+    } else if (gem.type === "heal") {
+      const rawHeal = Math.round(gem.basePower * tileScale * comboMultiplier);
+      state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
+      ui.setLog(`[${i + 1}] ${gem.name}発動！(計${consumedTotal}個消費) HP ${rawHeal}回復！`);
+    } else if (gem.type === "shield") {
+      const baseReduction = gem.reduction ?? 0.5;
+      const bonusReduction = Math.min(0.25, extraTiles * 0.05);
+      const totalReduction = Math.min(0.75, baseReduction + bonusReduction);
+      state.damageReduction = Math.max(state.damageReduction, totalReduction);
+      const pctLabel = Math.round(state.damageReduction * 100);
+      ui.setLog(`[${i + 1}] ${gem.name}発動！防護が発生し次の被ダメージを${pctLabel}%軽減！`);
+    } else if (gem.type === "delay") {
+      const delayTurns = gem.delayTurns ?? 1;
+      state.enemies.forEach((enemy) => {
+        if (enemy.hp > 0) {
+          enemy.currentTurn += delayTurns;
+        }
+      });
+      ui.setLog(`[${i + 1}] ${gem.name}発動！敵全体の行動を${delayTurns}ターン遅らせた！`);
+    }
+
+    ui.renderBattleDialog();
+    ui.renderPlayerHp();
+    await wait(550);
+
+    slotStates[i] = "";
+    ui.renderSpellSlots(slotStates);
+  }
+
+  if (areAllEnemiesDefeated()) {
+    const dungeon = state.dungeons[state.dungeonIndex];
+    const stage = state.stages[state.stageIndex];
+    ui.setLog(`${stage.name} の魔物をすべて撃破！`);
+    await wait(700);
+
+    state.encounterIndex++;
+    if (state.encounterIndex < stage.encounters.length) {
+      spawnEncounter(stage.encounters[state.encounterIndex]);
+      ui.setLog("新たな魔物が現れた！");
+      ui.renderBattleDialog();
+      return false;
+    }
+
+    const rewardId = stage.rewardGemId;
+    const droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
+    let isNewGem = false;
+
+    if (droppedGem && !state.ownedGemIds.includes(rewardId)) {
+      state.ownedGemIds.push(rewardId);
+      isNewGem = true;
+    }
+
+    const isFinalStage = state.stageIndex >= state.stages.length - 1;
+    const prevProg = getDungeonProgress(dungeon.id);
+    if (isFinalStage) {
+      state.dungeonProgress[dungeon.id] = {
+        stageIndex: 0,
+        cleared: true
+      };
+    } else {
+      state.dungeonProgress[dungeon.id] = {
+        stageIndex: state.stageIndex + 1,
+        cleared: prevProg.cleared
+      };
+    }
+    saveGameProgress();
+
+    const modalShown = ui.showStageClearModal({
+      dungeonName: dungeon.name,
+      stage,
+      expGained: state.stageExp,
+      goldGained: state.stageGold,
+      droppedGem,
+      isNewGem,
+      isFinalStage
+    });
+
+    if (!modalShown) {
+      const rewardMsg = droppedGem ? `【${droppedGem.name}】を獲得！` : "";
+      ui.setLog(`${stage.name} クリア！ ${rewardMsg}`);
+      if (!isFinalStage) {
+        await wait(1400);
+        startStage(state.stageIndex + 1);
+        return false;
+      }
+      return true;
+    }
+
+    return true;
+  }
+
+  return false;
+}
+
+async function advanceEnemyTurns() {
+  for (let idx = 0; idx < state.enemies.length; idx++) {
+    const enemy = state.enemies[idx];
+    if (!enemy || enemy.hp <= 0) continue;
+
+    enemy.currentTurn--;
+    if (enemy.currentTurn <= 0) {
+      enemy.currentTurn = enemy.turnInterval;
+      const rawAttack = enemy.attack;
+      const reduction = state.damageReduction;
+      const finalDamage = Math.max(1, Math.round(rawAttack * (1 - reduction)));
+
+      state.playerHp = Math.max(0, state.playerHp - finalDamage);
+
+      if (reduction > 0) {
+        state.damageReduction = 0;
+        ui.setLog(
+          `防護が${enemy.name}の攻撃を軽減！ ${finalDamage} のダメージを受けた！`
+        );
+      } else {
+        ui.setLog(`${enemy.name}の攻撃！ ${finalDamage} のダメージを受けた！`);
+      }
+
+      ui.renderBattleDialog();
+      ui.renderPlayerHp();
+      await wait(550);
+
+      if (state.playerHp === 0) {
+        ui.setLog("HPが0になった！（戦闘不能のためHPを全回復します）");
+        await wait(1000);
+        state.playerHp = state.playerMaxHp;
+        ui.renderPlayerHp();
+      }
+    }
+  }
+  ui.renderBattleDialog();
+}
+
+init();

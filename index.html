@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Puzzle Duzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- スタート画面 -->
+  <section id="start-screen" class="start-screen" aria-label="タイトル画面">
+    <div class="start-card">
+      <div class="start-emblem" aria-hidden="true">🔮✨</div>
+      <h1 class="start-title">Puzzle Duzzle</h1>
+      <p class="start-subtitle">護符と連鎖のシーケンシャル魔法パズル</p>
+
+      <div id="start-progress-badge" class="start-progress-badge">
+        所持魔石 3個 ・ クリア済ダンジョン 0/2
+      </div>
+
+      <div class="start-menu-buttons">
+        <button id="start-puzzle-btn" type="button" class="start-btn start-btn-primary">
+          ▶ パズルモード（ダンジョン選択）
+        </button>
+        <button id="start-edit-btn" type="button" class="start-btn start-btn-secondary">
+          🔮 護符編集モード
+        </button>
+        <button id="start-reset-btn" type="button" class="start-btn start-btn-danger">
+          🗑️ リセット（データ初期化）
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- メインゲーム画面（パズルモード） -->
+  <main id="app" class="game-container hidden">
+    <!-- 1. バトルダイアログ -->
+    <section id="battle-dialog" class="battle-dialog" aria-label="バトルダイアログ">
+      <div class="battle-top-bar">
+        <div class="battle-top-left">
+          <button id="back-to-start-btn" type="button" class="back-start-btn" title="タイトルへ戻る">🏠 タイトル</button>
+          <span id="stage-label" class="stage-badge">STAGE 1：水辺の試練 (1/1)</span>
+        </div>
+        <div class="battle-top-right">
+          <span id="fog-status-badge" class="fog-buff-badge hidden">🌫️霧半減</span>
+          <span class="affinity-hint">🔥＞🍃＞💧＞🔥 / ✨⇔🌙</span>
+        </div>
+      </div>
+
+      <div id="enemy-list" class="enemy-list"></div>
+
+      <div id="battle-log" class="battle-log" role="status" aria-live="polite">
+        水属性の魔物には自然（緑）の攻撃魔法が有効だ！
+      </div>
+    </section>
+
+    <!-- 2. 護符（魔石スロット欄：スライドで順序変更可） -->
+    <section id="spell-slots-section" class="spell-slots-section" aria-label="護符の魔石スロット">
+      <div class="amulet-header">
+        <span class="amulet-title">護符（左から順に発動 ▶ スライドで順序変更）</span>
+        <div class="amulet-controls">
+          <div id="mana-pool-bar" class="mana-pool-bar"></div>
+        </div>
+      </div>
+      <div id="spell-slots" class="spell-slots-grid"></div>
+    </section>
+
+    <!-- 3. プレーヤーのヒットポイント＆操作時間タイマー -->
+    <section id="player-status" class="player-status" aria-label="プレイヤーHPと操作時間">
+      <div class="player-hp-header">
+        <span class="player-label">PLAYER HP</span>
+        <span id="combo-indicator" class="combo-badge hidden">0 COMBO</span>
+        <span id="player-hp-text" class="player-hp-value">1000 / 1000</span>
+      </div>
+      <div class="hp-bar-track player-hp-track">
+        <div id="player-hp-fill" class="hp-bar-fill player-hp-fill"></div>
+      </div>
+
+      <div class="timer-row">
+        <span id="move-timer-text" class="timer-label">TIME 5.0s</span>
+        <div class="timer-bar-track">
+          <div id="move-timer-fill" class="timer-bar-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. パズル欄（6列 × 5行） -->
+    <section id="puzzle-section" class="puzzle-section" aria-label="パズル盤面">
+      <div id="puzzle-board" class="puzzle-board"></div>
+    </section>
+  </main>
+
+  <!-- ダンジョン選択モーダル -->
+  <div id="dungeon-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dungeon-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="dungeon-modal-title" class="modal-title">ダンジョン選択</h2>
+        <button id="close-dungeon-btn" type="button" class="unequip-btn">戻る</button>
+      </div>
+      <p class="modal-hint">
+        挑戦するダンジョンを選択してください（各全5ステージ構成）
+      </p>
+      <div id="dungeon-list" class="dungeon-list"></div>
+    </div>
+  </div>
+
+  <!-- 護符編成モーダル -->
+  <div id="deck-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="deck-modal-title" class="modal-title">護符の魔石編成</h2>
+        <div class="modal-header-actions">
+          <button id="close-deck-btn" type="button" class="modal-close-btn">完了</button>
+        </div>
+      </div>
+
+      <p class="modal-hint">
+        装備中の枠をタップで解除 ／ 空き枠を選んで下の魔石をタップで装着
+      </p>
+
+      <div class="modal-slots-wrapper">
+        <div id="modal-slots-grid" class="spell-slots-grid"></div>
+        <div class="modal-slot-actions">
+          <span id="selected-slot-info" class="selected-slot-info">スロット 1（空き枠）を選択中</span>
+          <button id="clear-all-slots-btn" type="button" class="unequip-btn">すべて外す</button>
+        </div>
+      </div>
+
+      <div class="gem-inventory-header">所持している魔石（タップで装着）</div>
+      <div id="gem-inventory-list" class="gem-inventory-list"></div>
+    </div>
+  </div>
+
+  <!-- ステージクリア＆ドロップ報酬モーダル -->
+  <div id="clear-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title">
+    <div class="modal-panel clear-panel">
+      <div id="clear-banner" class="clear-banner">STAGE CLEAR!</div>
+      <h2 id="clear-modal-title" class="clear-stage-name">STAGE 1：水辺の試練</h2>
+      <p id="clear-summary-text" class="clear-summary">獲得 EXP +30 / GOLD +50</p>
+
+      <div id="reward-gem-box" class="reward-gem-box">
+        <div class="reward-label">✨ 新しい魔石を入手！</div>
+        <div class="reward-gem-card">
+          <span id="reward-gem-icon" class="reward-gem-icon">💧</span>
+          <div class="reward-gem-info">
+            <div id="reward-gem-name" class="reward-gem-name">蒼氷の魔石</div>
+            <div id="reward-gem-desc" class="reward-gem-desc">水タイル3個以上で発動。氷の槍で攻撃。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="clear-actions">
+        <button id="clear-open-deck-btn" type="button" class="secondary-action-btn">🔮 護符を編成する</button>
+        <button id="next-stage-btn" type="button" class="primary-action-btn">次のステージへ ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>

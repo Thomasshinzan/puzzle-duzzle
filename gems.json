@@ -1,0 +1,173 @@
+{
+  "gems": [
+    {
+      "id": "gem_fire",
+      "name": "紅蓮の魔石",
+      "shortName": "火弾",
+      "attributes": ["fire"],
+      "requirements": { "fire": 3 },
+      "icon": "🔥",
+      "type": "attack",
+      "basePower": 140,
+      "description": "火タイル3個以上で発動。火の矢で攻撃。"
+    },
+    {
+      "id": "gem_water",
+      "name": "蒼氷の魔石",
+      "shortName": "水槍",
+      "attributes": ["water"],
+      "requirements": { "water": 3 },
+      "icon": "💧",
+      "type": "attack",
+      "basePower": 140,
+      "description": "水タイル3個以上で発動。氷の槍で攻撃。"
+    },
+    {
+      "id": "gem_nature_atk",
+      "name": "荊棘の魔石",
+      "shortName": "茨撃",
+      "attributes": ["nature"],
+      "requirements": { "nature": 3 },
+      "icon": "🌿",
+      "type": "attack",
+      "basePower": 140,
+      "description": "自然タイル3個以上で発動。鋭い茨で攻撃（水に有効）。"
+    },
+    {
+      "id": "gem_nature",
+      "name": "翠緑の魔石",
+      "shortName": "癒緑",
+      "attributes": ["nature"],
+      "requirements": { "nature": 3 },
+      "icon": "🍃",
+      "type": "heal",
+      "basePower": 220,
+      "description": "自然タイル3個以上で発動。森の癒しでHPを回復。"
+    },
+    {
+      "id": "gem_light",
+      "name": "閃光の魔石",
+      "shortName": "光撃",
+      "attributes": ["light"],
+      "requirements": { "light": 3 },
+      "icon": "✨",
+      "type": "attack",
+      "basePower": 160,
+      "description": "光タイル3個以上で発動。光の閃光で攻撃。"
+    },
+    {
+      "id": "gem_light_heal",
+      "name": "聖光の魔石",
+      "shortName": "聖癒",
+      "attributes": ["light"],
+      "requirements": { "light": 3 },
+      "icon": "💖",
+      "type": "heal",
+      "basePower": 200,
+      "description": "光タイル3個以上で発動。聖なる光でHPを回復。"
+    },
+    {
+      "id": "gem_dark",
+      "name": "常闇の魔石",
+      "shortName": "闇蝕",
+      "attributes": ["dark"],
+      "requirements": { "dark": 3 },
+      "icon": "🌙",
+      "type": "attack",
+      "basePower": 175,
+      "description": "闇タイル3個以上で発動。闇の波動で攻撃。"
+    },
+    {
+      "id": "gem_steam",
+      "name": "濃霧の双魔石",
+      "shortName": "濃霧",
+      "attributes": ["fire", "water"],
+      "requirements": { "fire": 3, "water": 3 },
+      "icon": "🌫️",
+      "type": "shield",
+      "basePower": 50,
+      "reduction": 0.5,
+      "description": "火3個＋水3個以上で発動。濃霧を発生させ、次に受けるダメージを半減する。"
+    },
+    {
+      "id": "gem_wildfire",
+      "name": "燎原の双魔石",
+      "shortName": "火自炎",
+      "attributes": ["fire", "nature"],
+      "requirements": { "fire": 3, "nature": 3 },
+      "icon": "🌋",
+      "type": "attack",
+      "basePower": 360,
+      "description": "火3個＋自然3個以上で発動。大森林火災の業火。"
+    },
+    {
+      "id": "gem_eclipse",
+      "name": "日蝕の双魔石",
+      "shortName": "光闇破",
+      "attributes": ["light", "dark"],
+      "requirements": { "light": 3, "dark": 3 },
+      "icon": "🌗",
+      "type": "attack",
+      "basePower": 420,
+      "description": "光3個＋闇3個以上で発動。混沌の衝撃波。"
+    },
+    {
+      "id": "gem_gale",
+      "name": "緑風の双魔石",
+      "shortName": "水自風",
+      "attributes": ["water", "nature"],
+      "requirements": { "water": 3, "nature": 3 },
+      "icon": "🌪️",
+      "type": "aoe_heal",
+      "basePower": 210,
+      "healPower": 160,
+      "description": "水3個＋自然3個以上で発動。敵全体に緑風で攻撃し、HPも回復。"
+    },
+    {
+      "id": "gem_shadow_bind",
+      "name": "影縛の双魔石",
+      "shortName": "自闇縛",
+      "attributes": ["nature", "dark"],
+      "requirements": { "nature": 3, "dark": 3 },
+      "icon": "🕸️",
+      "type": "delay",
+      "basePower": 120,
+      "delayTurns": 1,
+      "description": "自然3個＋闇3個以上で発動。影の茨で敵全体の行動を1ターン遅らせる。"
+    },
+    {
+      "id": "gem_earth_guard",
+      "name": "岩壁の双魔石",
+      "shortName": "岩壁盾",
+      "attributes": ["nature", "light"],
+      "requirements": { "nature": 3, "light": 3 },
+      "icon": "🛡️",
+      "type": "shield",
+      "basePower": 60,
+      "reduction": 0.6,
+      "description": "自然3個＋光3個以上で発動。聖なる岩壁で次の被ダメージを60%軽減する。"
+    },
+    {
+      "id": "gem_mirage",
+      "name": "幻影の双魔石",
+      "shortName": "水闇嵐",
+      "attributes": ["water", "dark"],
+      "requirements": { "water": 3, "dark": 3 },
+      "icon": "🌊",
+      "type": "aoe",
+      "basePower": 280,
+      "description": "水3個＋闇3個以上で発動。敵全体に幻影の激流で攻撃。"
+    },
+    {
+      "id": "gem_dragon_nova",
+      "name": "竜星の大魔石",
+      "shortName": "火光星",
+      "attributes": ["fire", "light"],
+      "requirements": { "fire": 3, "light": 3 },
+      "icon": "☄️",
+      "type": "attack",
+      "basePower": 480,
+      "description": "火3個＋光3個以上で発動。古竜の星炎を放つ超火力魔法。"
+    }
+  ]
+}

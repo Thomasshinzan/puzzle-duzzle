@@ -1,0 +1,315 @@
+/* 2. 護符スロット欄 */
+.spell-slots-section {
+  flex: 0 0 auto;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 5px 6px;
+}
+
+.amulet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  padding: 0 2px;
+  gap: 4px;
+}
+
+.amulet-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.amulet-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mana-pool-bar {
+  display: flex;
+  gap: 3px;
+  font-size: 0.64rem;
+  font-weight: 700;
+}
+
+.mana-chip {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: #fff;
+}
+
+.spell-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  touch-action: none;
+}
+
+.spell-slot {
+  position: relative;
+  min-height: 62px;
+  border-radius: 8px;
+  background: #131722;
+  border: 2px solid #2d3548;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 2px;
+  cursor: grab;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.spell-slot.empty {
+  border-style: dashed;
+  opacity: 0.45;
+}
+
+.spell-slot.selected-slot {
+  outline: 2px solid #facc15;
+  outline-offset: 1px;
+  background: #1e2638;
+  opacity: 1;
+}
+
+.spell-slot.slot-dragging {
+  transform: translateY(-4px) scale(1.08);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65), 0 0 12px rgba(250, 204, 21, 0.85);
+  outline: 2px solid #facc15;
+  z-index: 15;
+  cursor: grabbing;
+}
+
+.spell-slot.casting {
+  transform: translateY(-4px) scale(1.06);
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.85);
+  z-index: 5;
+}
+
+.spell-slot.fizzled {
+  opacity: 0.35;
+  transform: scale(0.95);
+}
+
+.slot-order-badge {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.slot-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+  margin-top: 3px;
+}
+
+.slot-name {
+  font-size: 0.56rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-reqs {
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  align-items: center;
+}
+
+.req-pill {
+  font-size: 0.54rem;
+  font-weight: 800;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #fff;
+}
+
+/* 霧バフ表示バッジ */
+.fog-buff-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+  font-size: 0.62rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+/* 3. プレーヤーHP＆操作時間バー */
+.player-status {
+  flex: 0 0 auto;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-hp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.player-label {
+  color: #4ade80;
+  letter-spacing: 0.04em;
+}
+
+.combo-badge {
+  background: #f59e0b;
+  color: #111;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.combo-badge.hidden {
+  visibility: hidden;
+}
+
+.player-hp-track {
+  height: 10px;
+}
+
+.player-hp-fill {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.timer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1px;
+}
+
+.timer-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #38bdf8;
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-label.warning {
+  color: #f87171;
+}
+
+.timer-bar-track {
+  flex: 1;
+  height: 6px;
+  background: #0f172a;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.timer-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  transform-origin: left center;
+}
+
+.timer-bar-fill.warning {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+
+/* 4. パズル欄 */
+.puzzle-section {
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  max-height: 46dvh;
+  background: #141824;
+  border: 2px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 5px;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.puzzle-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: calc(100% / 6) calc(100% / 5);
+}
+
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / 6);
+  height: calc(100% / 5);
+  padding: 3px;
+  will-change: transform, opacity;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  cursor: grab;
+  z-index: 1;
+}
+
+.tile.falling {
+  transition: transform 0.28s cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+.tile.dragging {
+  transition: none;
+  z-index: 20;
+  cursor: grabbing;
+}
+
+.tile-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.4);
+  transition: transform 0.14s ease, filter 0.18s ease;
+}
+
+.tile.dragging .tile-inner {
+  transform: scale(1.22);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 255, 255, 0.8);
+}
+
+.tile.matched {
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.26s ease-out;
+}
+
+.tile.matched .tile-inner {
+  transform: scale(1.25);
+  filter: brightness(1.8);
+  transition: transform 0.26s ease-out, filter 0.2s ease;
+}

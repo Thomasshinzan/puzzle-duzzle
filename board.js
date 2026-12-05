@@ -1,0 +1,323 @@
+import { state, wait } from "./state.js";
+
+export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
+  function randomAttr() {
+    return state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
+  }
+
+  function makeTileObj(attr) {
+    return { uid: state.nextUid++, attr };
+  }
+
+  function createInitialBoard() {
+    const total = state.cols * state.rows;
+    state.board = new Array(total).fill(null);
+    state.tileEls.clear();
+    puzzleBoardEl.innerHTML = "";
+
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / state.cols);
+      const c = i % state.cols;
+      let attr;
+      do {
+        attr = randomAttr();
+      } while (
+        (c >= 2 &&
+          state.board[i - 1].attr === attr &&
+          state.board[i - 2].attr === attr) ||
+        (r >= 2 &&
+          state.board[i - state.cols].attr === attr &&
+          state.board[i - state.cols * 2].attr === attr)
+      );
+      state.board[i] = makeTileObj(attr);
+    }
+  }
+
+  function getOrCreateTileEl(tileObj) {
+    let el = state.tileEls.get(tileObj.uid);
+    if (!el) {
+      const attrInfo = state.config.attributes[tileObj.attr];
+      el = document.createElement("div");
+      el.className = "tile";
+      el.dataset.uid = tileObj.uid;
+
+      const inner = document.createElement("div");
+      inner.className = `tile-inner attr-${tileObj.attr}`;
+      inner.textContent = attrInfo.symbol;
+      el.appendChild(inner);
+
+      puzzleBoardEl.appendChild(el);
+      state.tileEls.set(tileObj.uid, el);
+    }
+    return el;
+  }
+
+  function renderBoard({ falling = false } = {}) {
+    const activeUids = new Set();
+
+    state.board.forEach((tileObj, idx) => {
+      if (!tileObj) return;
+      activeUids.add(tileObj.uid);
+
+      const el = getOrCreateTileEl(tileObj);
+      const r = Math.floor(idx / state.cols);
+      const c = idx % state.cols;
+
+      el.classList.toggle("falling", falling);
+      el.classList.toggle("dragging", state.draggingIndex === idx);
+
+      if (state.draggingIndex === idx) {
+        el.style.transform = `translate3d(${state.dragOffset.x}px, ${state.dragOffset.y}px, 0)`;
+      } else {
+        el.style.transform = `translate3d(${c * 100}%, ${r * 100}%, 0)`;
+      }
+    });
+
+    for (const [uid, el] of state.tileEls.entries()) {
+      if (!activeUids.has(uid)) {
+        el.remove();
+        state.tileEls.delete(uid);
+      }
+    }
+  }
+
+  function stopMoveTimer() {
+    if (state.timerRafId !== null) {
+      cancelAnimationFrame(state.timerRafId);
+      state.timerRafId = null;
+    }
+  }
+
+  function startMoveTimer(onTimeout) {
+    stopMoveTimer();
+    if (!state.turnTimerActive) {
+      state.moveStartTime = performance.now();
+      state.turnTimerActive = true;
+    }
+
+    const tick = (now) => {
+      if (!state.turnTimerActive || state.isBusy) return;
+      const elapsedSec = (now - state.moveStartTime) / 1000;
+      const remainingSec = state.moveTimeSec - elapsedSec;
+
+      ui.updateMoveTimer(remainingSec, state.moveTimeSec);
+
+      if (remainingSec <= 0) {
+        state.timerRafId = null;
+        onTimeout();
+        return;
+      }
+      state.timerRafId = requestAnimationFrame(tick);
+    };
+
+    state.timerRafId = requestAnimationFrame(tick);
+  }
+
+  async function commitTurnAction() {
+    stopMoveTimer();
+    state.draggingIndex = null;
+    state.slotDraggingIndex = null;
+    state.turnTimerActive = false;
+    renderBoard();
+    ui.renderSpellSlots();
+
+    await wait(120);
+    await onTurnEnd();
+    ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+  }
+
+  function bindBoardEvents() {
+    let moved = false;
+
+    const finishDrag = async () => {
+      if (state.draggingIndex === null) return;
+      stopMoveTimer();
+      state.draggingIndex = null;
+      renderBoard();
+
+      if (moved) {
+        state.turnTimerActive = false;
+        await wait(120);
+        await onTurnEnd();
+        ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+      }
+    };
+
+    const updatePointerPos = (clientX, clientY) => {
+      const rect = puzzleBoardEl.getBoundingClientRect();
+      const cellW = rect.width / state.cols;
+      const cellH = rect.height / state.rows;
+
+      const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+
+      state.dragOffset.x = relX - cellW / 2;
+      state.dragOffset.y = relY - cellH / 2;
+
+      const targetC = Math.max(0, Math.min(state.cols - 1, Math.floor(relX / cellW)));
+      const targetR = Math.max(0, Math.min(state.rows - 1, Math.floor(relY / cellH)));
+      const targetIdx = targetR * state.cols + targetC;
+
+      if (targetIdx !== state.draggingIndex) {
+        const temp = state.board[state.draggingIndex];
+        state.board[state.draggingIndex] = state.board[targetIdx];
+        state.board[targetIdx] = temp;
+        state.draggingIndex = targetIdx;
+
+        if (!moved) {
+          moved = true;
+          startMoveTimer(commitTurnAction);
+        }
+      }
+
+      renderBoard();
+    };
+
+    puzzleBoardEl.addEventListener("pointerdown", (e) => {
+      if (state.isBusy) return;
+      const rect = puzzleBoardEl.getBoundingClientRect();
+      const cellW = rect.width / state.cols;
+      const cellH = rect.height / state.rows;
+
+      const c = Math.floor((e.clientX - rect.left) / cellW);
+      const r = Math.floor((e.clientY - rect.top) / cellH);
+      if (c < 0 || c >= state.cols || r < 0 || r >= state.rows) return;
+
+      state.draggingIndex = r * state.cols + c;
+      moved = false;
+      if (state.turnTimerActive) {
+        moved = true;
+        startMoveTimer(commitTurnAction);
+      }
+      puzzleBoardEl.setPointerCapture(e.pointerId);
+      updatePointerPos(e.clientX, e.clientY);
+    });
+
+    puzzleBoardEl.addEventListener("pointermove", (e) => {
+      if (state.draggingIndex === null || state.isBusy) return;
+      updatePointerPos(e.clientX, e.clientY);
+    });
+
+    puzzleBoardEl.addEventListener("pointerup", finishDrag);
+    puzzleBoardEl.addEventListener("pointercancel", finishDrag);
+  }
+
+  function findMatches() {
+    const matched = new Set();
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c <= state.cols - 3; c++) {
+        const i = r * state.cols + c;
+        const a = state.board[i]?.attr;
+        if (a && a === state.board[i + 1]?.attr && a === state.board[i + 2]?.attr) {
+          matched.add(i);
+          matched.add(i + 1);
+          matched.add(i + 2);
+        }
+      }
+    }
+
+    for (let c = 0; c < state.cols; c++) {
+      for (let r = 0; r <= state.rows - 3; r++) {
+        const i = r * state.cols + c;
+        const a = state.board[i]?.attr;
+        if (
+          a &&
+          a === state.board[i + state.cols]?.attr &&
+          a === state.board[i + state.cols * 2]?.attr
+        ) {
+          matched.add(i);
+          matched.add(i + state.cols);
+          matched.add(i + state.cols * 2);
+        }
+      }
+    }
+
+    return matched;
+  }
+
+  async function resolveMatchesAndCascade() {
+    let totalCombo = 0;
+    state.manaPool = { fire: 0, water: 0, nature: 0, light: 0, dark: 0 };
+    ui.renderManaPool();
+
+    while (true) {
+      const matched = findMatches();
+      if (matched.size === 0) break;
+
+      totalCombo++;
+      ui.showCombo(totalCombo);
+
+      matched.forEach((idx) => {
+        const tileObj = state.board[idx];
+        state.manaPool[tileObj.attr]++;
+        const el = state.tileEls.get(tileObj.uid);
+        if (el) el.classList.add("matched");
+      });
+
+      ui.renderManaPool();
+      await wait(260);
+
+      matched.forEach((idx) => {
+        const tileObj = state.board[idx];
+        const el = state.tileEls.get(tileObj.uid);
+        if (el) el.remove();
+        state.tileEls.delete(tileObj.uid);
+        state.board[idx] = null;
+      });
+
+      const newTilesStartPos = [];
+
+      for (let c = 0; c < state.cols; c++) {
+        const colTiles = [];
+        for (let r = state.rows - 1; r >= 0; r--) {
+          const val = state.board[r * state.cols + c];
+          if (val !== null) colTiles.push(val);
+        }
+
+        const missingCount = state.rows - colTiles.length;
+        for (let k = 0; k < missingCount; k++) {
+          const newTile = makeTileObj(randomAttr());
+          colTiles.push(newTile);
+          newTilesStartPos.push({
+            tileObj: newTile,
+            col: c,
+            startRow: -(k + 1)
+          });
+        }
+
+        for (let r = state.rows - 1; r >= 0; r--) {
+          state.board[r * state.cols + c] = colTiles[state.rows - 1 - r];
+        }
+      }
+
+      newTilesStartPos.forEach(({ tileObj, col, startRow }) => {
+        const el = getOrCreateTileEl(tileObj);
+        el.style.transition = "none";
+        el.style.transform = `translate3d(${col * 100}%, ${startRow * 100}%, 0)`;
+      });
+
+      puzzleBoardEl.getBoundingClientRect();
+      newTilesStartPos.forEach(({ tileObj }) => {
+        const el = state.tileEls.get(tileObj.uid);
+        if (el) el.style.transition = "";
+      });
+
+      renderBoard({ falling: true });
+      await wait(290);
+      renderBoard({ falling: false });
+    }
+
+    return totalCombo;
+  }
+
+  return {
+    createInitialBoard,
+    renderBoard,
+    bindBoardEvents,
+    resolveMatchesAndCascade,
+    startMoveTimer,
+    stopMoveTimer,
+    commitTurnAction
+  };
+}

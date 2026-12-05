@@ -1,0 +1,175 @@
+const SAVE_KEY = "spell_amulet_puzzle_save_v2";
+const LEGACY_SAVE_KEY = "spell_amulet_puzzle_save_v1";
+
+export const SLOT_COUNT = 6;
+
+export const DEFAULT_INITIAL_GEMS = [
+  "gem_nature_atk",
+  "gem_fire",
+  "gem_light_heal",
+  null,
+  null,
+  null
+];
+
+export const DEFAULT_DUNGEONS = [
+  {
+    id: "dungeon_tutorial",
+    name: "ダンジョン1：始まりの試練",
+    badge: "TUTORIAL",
+    description: "基本属性・複合魔法・防護の霧・複数戦までを学ぶ全5ステージの入門ダンジョン。",
+    stages: [
+      {
+        id: "tut_1",
+        name: "STAGE 1：水辺の試練",
+        description: "水属性の魔物には自然（緑）の攻撃魔法が有効だ！",
+        encounters: [["slime_water"]],
+        rewardGemId: "gem_water"
+      },
+      {
+        id: "tut_2",
+        name: "STAGE 2：灼熱の試練",
+        description: "火属性の魔物には、手に入れた水（青）の魔石を護符にセットして挑もう！",
+        encounters: [["salamander_fire"]],
+        rewardGemId: "gem_steam"
+      },
+      {
+        id: "tut_3",
+        name: "STAGE 3：剛腕の試練",
+        description: "敵の一撃は超強力！行動前に『濃霧の双魔石』を左端へスライドしてダメージを半減せよ！",
+        encounters: [["golem_giant"]],
+        rewardGemId: "gem_wildfire"
+      },
+      {
+        id: "tut_4",
+        name: "STAGE 4：双魔の挟撃",
+        description: "2体の魔物が同時出現！モンスターをタップして狙う相手を切り替えよう！",
+        encounters: [["goblin_nature", "flame_drake"]],
+        rewardGemId: "gem_light"
+      },
+      {
+        id: "tut_5",
+        name: "STAGE 5：深淵の魔王",
+        description: "【BOSS戦】魔王の剛撃を『濃霧』で凌ぎ、弱点の『閃光の魔石（光）』で討ち倒せ！",
+        encounters: [["abyss_demon_lord"]],
+        rewardGemId: "gem_eclipse"
+      }
+    ]
+  }
+];
+
+export const state = {
+  config: null,
+  monsterMap: new Map(),
+  gemMap: new Map(),
+  dungeons: [],
+  dungeonIndex: 0,
+  dungeonProgress: {},
+  stages: [],
+  stageIndex: 0,
+  encounterIndex: 0,
+  stageExp: 0,
+  stageGold: 0,
+  cols: 6,
+  rows: 5,
+  moveTimeSec: 5.0,
+  attrKeys: [],
+  board: [],
+  tileEls: new Map(),
+  nextUid: 1,
+  playerHp: 1000,
+  playerMaxHp: 1000,
+  damageReduction: 0,
+  enemies: [],
+  targetEnemyIndex: 0,
+  ownedGemIds: [],
+  slots: new Array(SLOT_COUNT).fill(null),
+  manaPool: { fire: 0, water: 0, nature: 0, light: 0, dark: 0 },
+  draggingIndex: null,
+  dragOffset: { x: 0, y: 0 },
+  slotDraggingIndex: null,
+  timerRafId: null,
+  moveStartTime: 0,
+  turnTimerActive: false,
+  isBusy: false
+};
+
+export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function loadJsonSafe(path, fallback = null) {
+  try {
+    const res = await fetch(path);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    console.warn(`${path} の読み込みに失敗したためデフォルト値を使用します:`, err);
+    return fallback;
+  }
+}
+
+export function getDungeonProgress(dungeonId) {
+  return state.dungeonProgress[dungeonId] || { stageIndex: 0, cleared: false };
+}
+
+export function saveGameProgress() {
+  try {
+    const payload = {
+      dungeonProgress: state.dungeonProgress,
+      ownedGemIds: [...state.ownedGemIds],
+      equippedGemIds: state.slots.map((g) => (g ? g.id : null))
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    console.warn("オートセーブに失敗しました:", err);
+  }
+}
+
+export function loadSavedProgress() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      return JSON.parse(raw);
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      return {
+        dungeonProgress: {
+          dungeon_tutorial: {
+            stageIndex: legacy.stageIndex ?? 0,
+            cleared: false
+          }
+        },
+        ownedGemIds: legacy.ownedGemIds || [],
+        equippedGemIds: legacy.equippedGemIds || []
+      };
+    }
+    return null;
+  } catch (err) {
+    console.warn("セーブデータの読み込みに失敗しました:", err);
+    return null;
+  }
+}
+
+export function clearSavedProgress() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(LEGACY_SAVE_KEY);
+  } catch (err) {
+    console.warn("セーブデータの削除に失敗しました:", err);
+  }
+}
+
+export function getAffinityMultiplier(gemAttributes, enemyAttribute) {
+  const chart = state.config?.typeChart || {};
+  let bestMultiplier = 0;
+
+  gemAttributes.forEach((attr) => {
+    const mult = chart[attr]?.[enemyAttribute] ?? 1.0;
+    if (mult > bestMultiplier) {
+      bestMultiplier = mult;
+    }
+  });
+
+  return bestMultiplier || 1.0;
+}
