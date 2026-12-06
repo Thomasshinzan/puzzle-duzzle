@@ -21,6 +21,10 @@
   "player": {
     "maxHp": 1000
   },
+  "battle": {
+    "enemyGrowthRatePerTurn": 0.08,
+    "enemyGrowthMaxMultiplier": 2.5
+  },
   "initialEquippedGemIds": [
     "gem_nature",
     "gem_fire",
