@@ -10,35 +10,56 @@
           "id": "tut_1",
           "name": "STAGE 1：水辺の試練",
           "description": "水属性の魔物には自然（緑）の攻撃魔法が有効だ！",
-          "encounters": [["slime_water"]],
-          "rewardGemId": "gem_water"
+          "encounters": [
+            [
+              "slime_water"
+            ]
+          ],
+          "rewardGemId": "gem_mirage"
         },
         {
           "id": "tut_2",
           "name": "STAGE 2：灼熱の試練",
           "description": "火属性の魔物には、手に入れた水（青）の魔石を護符にセットして挑もう！",
-          "encounters": [["salamander_fire"]],
+          "encounters": [
+            [
+              "salamander_fire"
+            ]
+          ],
           "rewardGemId": "gem_steam"
         },
         {
           "id": "tut_3",
           "name": "STAGE 3：剛腕の試練",
           "description": "敵の一撃は超強力！行動前に『濃霧の双魔石』を左端へスライドしてダメージを半減せよ！",
-          "encounters": [["golem_giant"]],
+          "encounters": [
+            [
+              "golem_giant"
+            ]
+          ],
           "rewardGemId": "gem_wildfire"
         },
         {
           "id": "tut_4",
           "name": "STAGE 4：双魔の挟撃",
           "description": "2体の魔物が同時出現！モンスターをタップして狙う相手を切り替えよう！",
-          "encounters": [["goblin_nature", "flame_drake"]],
-          "rewardGemId": "gem_light"
+          "encounters": [
+            [
+              "goblin_nature",
+              "flame_drake"
+            ]
+          ],
+          "rewardGemId": "gem_gale"
         },
         {
           "id": "tut_5",
           "name": "STAGE 5：深淵の魔王",
           "description": "【BOSS戦】魔王の剛撃を『濃霧』で凌ぎ、弱点の『閃光の魔石（光）』で討ち倒せ！",
-          "encounters": [["abyss_demon_lord"]],
+          "encounters": [
+            [
+              "abyss_demon_lord"
+            ]
+          ],
           "rewardGemId": "gem_eclipse"
         }
       ]
@@ -53,35 +74,58 @@
           "id": "ruin_1",
           "name": "STAGE 1：石像の門番",
           "description": "防御力の高いガーゴイルが出現！単発ではなく複合魔石の高火力で装甲を貫け！",
-          "encounters": [["ruin_gargoyle"]],
-          "rewardGemId": "gem_gale"
+          "encounters": [
+            [
+              "ruin_gargoyle"
+            ]
+          ],
+          "rewardGemId": "gem_shadow_bind"
         },
         {
           "id": "ruin_2",
           "name": "STAGE 2：光と闇の騎士団",
           "description": "闇と光の騎士が同時出現！光⇔闇の相互弱点を突いて片方ずつ撃破しよう！",
-          "encounters": [["shadow_knight", "light_paladin"]],
-          "rewardGemId": "gem_shadow_bind"
+          "encounters": [
+            [
+              "shadow_knight",
+              "light_paladin"
+            ]
+          ],
+          "rewardGemId": "gem_earth_guard"
         },
         {
           "id": "ruin_3",
           "name": "STAGE 3：聖域の重装兵",
           "description": "聖騎士とゴーレムの重厚な布陣！防御魔法と回復を織り交ぜて耐え抜こう！",
-          "encounters": [["light_paladin", "golem_giant"]],
-          "rewardGemId": "gem_earth_guard"
+          "encounters": [
+            [
+              "light_paladin",
+              "golem_giant"
+            ]
+          ],
+          "rewardGemId": "gem_radiant"
         },
         {
           "id": "ruin_4",
           "name": "STAGE 4：双竜の咆哮",
           "description": "蒼炎のワイバーンとフレイムドレイクの二竜が襲来！属性相性を見極めて戦え！",
-          "encounters": [["twin_wyvern", "flame_drake"]],
-          "rewardGemId": "gem_mirage"
+          "encounters": [
+            [
+              "twin_wyvern",
+              "flame_drake"
+            ]
+          ],
+          "rewardGemId": "gem_hellfire"
         },
         {
           "id": "ruin_5",
           "name": "STAGE 5：古竜バハムート",
           "description": "【BOSS戦】古竜の灼熱ブレス（攻撃640）を防御魔石で防ぎ、水属性魔法で討伐せよ！",
-          "encounters": [["ancient_bahamut"]],
+          "encounters": [
+            [
+              "ancient_bahamut"
+            ]
+          ],
           "rewardGemId": "gem_dragon_nova"
         }
       ]

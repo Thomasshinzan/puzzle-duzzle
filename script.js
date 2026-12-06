@@ -396,7 +396,8 @@ async function executeAmuletSequence(totalCombo) {
     } else if (gem.type === "shield") {
       const baseReduction = gem.reduction ?? 0.5;
       const bonusReduction = Math.min(0.25, extraTiles * 0.05);
-      const totalReduction = Math.min(0.75, baseReduction + bonusReduction);
+      const cap = gem.maxReduction ?? 0.75;
+      const totalReduction = Math.min(cap, baseReduction + bonusReduction);
       state.damageReduction = Math.max(state.damageReduction, totalReduction);
       const pctLabel = Math.round(state.damageReduction * 100);
       ui.setLog(`[${i + 1}] ${gem.name}発動！防護が発生し次の被ダメージを${pctLabel}%軽減！`);

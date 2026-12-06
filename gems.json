@@ -3,8 +3,12 @@
     {
       "id": "gem_fire",
       "name": "紅蓮",
-      "attributes": ["fire"],
-      "requirements": { "fire": 3 },
+      "attributes": [
+        "fire"
+      ],
+      "requirements": {
+        "fire": 3
+      },
       "icon": "🔥",
       "type": "attack",
       "basePower": 140,
@@ -13,8 +17,12 @@
     {
       "id": "gem_water",
       "name": "蒼霜",
-      "attributes": ["water"],
-      "requirements": { "water": 3 },
+      "attributes": [
+        "water"
+      ],
+      "requirements": {
+        "water": 3
+      },
       "icon": "💧",
       "type": "attack",
       "basePower": 140,
@@ -23,8 +31,12 @@
     {
       "id": "gem_nature",
       "name": "碧棘",
-      "attributes": ["nature"],
-      "requirements": { "nature": 3 },
+      "attributes": [
+        "nature"
+      ],
+      "requirements": {
+        "nature": 3
+      },
       "icon": "🌿",
       "type": "attack",
       "basePower": 140,
@@ -33,8 +45,12 @@
     {
       "id": "gem_light",
       "name": "閃光",
-      "attributes": ["light"],
-      "requirements": { "light": 3 },
+      "attributes": [
+        "light"
+      ],
+      "requirements": {
+        "light": 3
+      },
       "icon": "✨",
       "type": "attack",
       "basePower": 160,
@@ -43,8 +59,12 @@
     {
       "id": "gem_dark",
       "name": "常闇",
-      "attributes": ["dark"],
-      "requirements": { "dark": 3 },
+      "attributes": [
+        "dark"
+      ],
+      "requirements": {
+        "dark": 3
+      },
       "icon": "🌙",
       "type": "attack",
       "basePower": 175,
@@ -53,8 +73,12 @@
     {
       "id": "gem_nature_heal",
       "name": "翠癒",
-      "attributes": ["nature"],
-      "requirements": { "nature": 3 },
+      "attributes": [
+        "nature"
+      ],
+      "requirements": {
+        "nature": 3
+      },
       "icon": "🍃",
       "type": "heal",
       "basePower": 220,
@@ -63,8 +87,12 @@
     {
       "id": "gem_light_heal",
       "name": "聖光",
-      "attributes": ["light"],
-      "requirements": { "light": 3 },
+      "attributes": [
+        "light"
+      ],
+      "requirements": {
+        "light": 3
+      },
       "icon": "💖",
       "type": "heal",
       "basePower": 200,
@@ -75,8 +103,14 @@
     {
       "id": "gem_steam",
       "name": "濃霧",
-      "attributes": ["fire", "water"],
-      "requirements": { "fire": 3, "water": 3 },
+      "attributes": [
+        "fire",
+        "water"
+      ],
+      "requirements": {
+        "fire": 3,
+        "water": 3
+      },
       "icon": "🌫️",
       "type": "shield",
       "basePower": 50,
@@ -86,8 +120,14 @@
     {
       "id": "gem_wildfire",
       "name": "燎原",
-      "attributes": ["fire", "nature"],
-      "requirements": { "fire": 3, "nature": 3 },
+      "attributes": [
+        "fire",
+        "nature"
+      ],
+      "requirements": {
+        "fire": 3,
+        "nature": 3
+      },
       "icon": "🌋",
       "type": "attack",
       "basePower": 360,
@@ -96,8 +136,14 @@
     {
       "id": "gem_eclipse",
       "name": "日蝕",
-      "attributes": ["light", "dark"],
-      "requirements": { "light": 3, "dark": 3 },
+      "attributes": [
+        "light",
+        "dark"
+      ],
+      "requirements": {
+        "light": 3,
+        "dark": 3
+      },
       "icon": "🌗",
       "type": "attack",
       "basePower": 420,
@@ -106,8 +152,14 @@
     {
       "id": "gem_gale",
       "name": "緑風",
-      "attributes": ["water", "nature"],
-      "requirements": { "water": 3, "nature": 3 },
+      "attributes": [
+        "water",
+        "nature"
+      ],
+      "requirements": {
+        "water": 3,
+        "nature": 3
+      },
       "icon": "🌪️",
       "type": "aoe_heal",
       "basePower": 210,
@@ -117,8 +169,14 @@
     {
       "id": "gem_shadow_bind",
       "name": "縛影",
-      "attributes": ["nature", "dark"],
-      "requirements": { "nature": 3, "dark": 3 },
+      "attributes": [
+        "nature",
+        "dark"
+      ],
+      "requirements": {
+        "nature": 3,
+        "dark": 3
+      },
       "icon": "🕸️",
       "type": "delay",
       "basePower": 120,
@@ -128,8 +186,14 @@
     {
       "id": "gem_earth_guard",
       "name": "岩壁",
-      "attributes": ["nature", "light"],
-      "requirements": { "nature": 3, "light": 3 },
+      "attributes": [
+        "nature",
+        "light"
+      ],
+      "requirements": {
+        "nature": 3,
+        "light": 3
+      },
       "icon": "🛡️",
       "type": "shield",
       "basePower": 60,
@@ -139,8 +203,14 @@
     {
       "id": "gem_mirage",
       "name": "幻影",
-      "attributes": ["water", "dark"],
-      "requirements": { "water": 3, "dark": 3 },
+      "attributes": [
+        "water",
+        "dark"
+      ],
+      "requirements": {
+        "water": 3,
+        "dark": 3
+      },
       "icon": "🌊",
       "type": "aoe",
       "basePower": 280,
@@ -149,12 +219,52 @@
     {
       "id": "gem_dragon_nova",
       "name": "竜星",
-      "attributes": ["fire", "light"],
-      "requirements": { "fire": 3, "light": 3 },
+      "attributes": [
+        "fire",
+        "light"
+      ],
+      "requirements": {
+        "fire": 3,
+        "light": 3
+      },
       "icon": "☄️",
       "type": "attack",
       "basePower": 480,
       "description": "火3個＋光3個以上で発動。古竜の星炎を放つ超火力魔法。"
+    },
+    {
+      "id": "gem_radiant",
+      "name": "輝晶",
+      "attributes": [
+        "water",
+        "light"
+      ],
+      "requirements": {
+        "water": 4,
+        "light": 4
+      },
+      "icon": "💎",
+      "type": "shield",
+      "basePower": 60,
+      "reduction": 0.9,
+      "maxReduction": 0.9,
+      "description": "水4個＋光4個以上で発動。輝く結晶の加護で、次に受けるダメージを90%減らす。"
+    },
+    {
+      "id": "gem_hellfire",
+      "name": "焦獄",
+      "attributes": [
+        "fire",
+        "dark"
+      ],
+      "requirements": {
+        "fire": 4,
+        "dark": 4
+      },
+      "icon": "👹",
+      "type": "aoe",
+      "basePower": 400,
+      "description": "火4個＋闇4個以上で発動。焦熱の地獄で敵全体に大ダメージを与える。"
     }
   ]
 }
