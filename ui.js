@@ -279,7 +279,7 @@ export function createUI(state, callbacks) {
     card.innerHTML = `
       <span class="slot-order-badge">${idx + 1}</span>
       <span class="slot-icon">${gem.icon}</span>
-      <span class="slot-name">${gem.shortName}</span>
+      <span class="slot-name">${gem.name}</span>
       <div class="slot-reqs">${reqBadges}</div>
     `;
 

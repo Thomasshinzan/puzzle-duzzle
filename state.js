@@ -4,7 +4,7 @@ const LEGACY_SAVE_KEY = "spell_amulet_puzzle_save_v1";
 export const SLOT_COUNT = 6;
 
 export const DEFAULT_INITIAL_GEMS = [
-  "gem_nature_atk",
+  "gem_nature",
   "gem_fire",
   "gem_light_heal",
   null,

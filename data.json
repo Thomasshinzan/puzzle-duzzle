@@ -22,7 +22,7 @@
     "maxHp": 1000
   },
   "initialEquippedGemIds": [
-    "gem_nature_atk",
+    "gem_nature",
     "gem_fire",
     "gem_light_heal",
     null,

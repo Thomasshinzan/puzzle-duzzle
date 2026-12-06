@@ -98,7 +98,10 @@ async function init() {
   state.attrKeys = Object.keys(data.attributes);
 
   monstersData.monsters.forEach((m) => state.monsterMap.set(m.id, m));
-  gemsData.gems.forEach((g) => state.gemMap.set(g.id, g));
+  const gemList =
+    gemsData.gems ||
+    [...(gemsData.singleColorGems || []), ...(gemsData.multiColorGems || [])];
+  gemList.forEach((g) => state.gemMap.set(g.id, g));
 
   if (Array.isArray(stagesData?.dungeons) && stagesData.dungeons.length > 0) {
     state.dungeons = stagesData.dungeons;
@@ -120,13 +123,15 @@ async function init() {
   state.playerHp = data.player.maxHp;
 
   const saved = loadSavedProgress();
-  const validSavedOwned = Array.isArray(saved?.ownedGemIds)
-    ? [...new Set(saved.ownedGemIds.filter((id) => state.gemMap.has(id)))]
-    : [];
+  // 魔石IDのリネーム移行（2026-12-06の整理: gem_nature_atk → gem_nature）
+  const migrateGemId = (id) => (id === "gem_nature_atk" ? "gem_nature" : id);
+  const savedOwned = Array.isArray(saved?.ownedGemIds) ? saved.ownedGemIds.map(migrateGemId) : [];
+  const savedEquipped = Array.isArray(saved?.equippedGemIds) ? saved.equippedGemIds.map((id) => (id ? migrateGemId(id) : id)) : [];
+  const validSavedOwned = [...new Set(savedOwned.filter((id) => state.gemMap.has(id)))];
 
   if (validSavedOwned.length > 0) {
     state.ownedGemIds = validSavedOwned;
-    state.slots = buildNormalizedSlots(saved.equippedGemIds);
+    state.slots = buildNormalizedSlots(savedEquipped);
     state.dungeonProgress = saved.dungeonProgress || {};
   } else {
     applyInitialLoadout();
