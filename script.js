@@ -102,6 +102,10 @@ async function init() {
     gemsData.gems ||
     [...(gemsData.singleColorGems || []), ...(gemsData.multiColorGems || [])];
   gemList.forEach((g) => state.gemMap.set(g.id, g));
+  // 単色魔石は全てスタート時から所有する（Alanの設計）
+  state.singleColorGemIds = (gemsData.singleColorGems || [])
+    .map((g) => g.id)
+    .filter((id) => state.gemMap.has(id));
 
   if (Array.isArray(stagesData?.dungeons) && stagesData.dungeons.length > 0) {
     state.dungeons = stagesData.dungeons;
@@ -130,7 +134,8 @@ async function init() {
   const validSavedOwned = [...new Set(savedOwned.filter((id) => state.gemMap.has(id)))];
 
   if (validSavedOwned.length > 0) {
-    state.ownedGemIds = validSavedOwned;
+    // 既存セーブにも単色魔石は全て行き渡らせる
+    state.ownedGemIds = [...new Set([...validSavedOwned, ...state.singleColorGemIds])];
     state.slots = buildNormalizedSlots(savedEquipped);
     state.dungeonProgress = saved.dungeonProgress || {};
   } else {
@@ -149,8 +154,10 @@ function applyInitialLoadout() {
     state.config?.equippedGemIds ??
     DEFAULT_INITIAL_GEMS;
 
+  // 所有は単色魔石すべて（無ければ初期装備分のみ）、装備は初期装備のまま
+  const ownedSource = state.singleColorGemIds.length > 0 ? state.singleColorGemIds : initialIds;
   state.ownedGemIds = [
-    ...new Set(initialIds.filter((id) => id !== null && state.gemMap.has(id)))
+    ...new Set(ownedSource.filter((id) => id !== null && state.gemMap.has(id)))
   ];
   state.slots = buildNormalizedSlots(initialIds);
 }

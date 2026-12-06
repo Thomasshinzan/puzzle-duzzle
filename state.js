@@ -83,6 +83,7 @@ export const state = {
   enemies: [],
   targetEnemyIndex: 0,
   ownedGemIds: [],
+  singleColorGemIds: [],
   slots: new Array(SLOT_COUNT).fill(null),
   manaPool: { fire: 0, water: 0, nature: 0, light: 0, dark: 0 },
   draggingIndex: null,
