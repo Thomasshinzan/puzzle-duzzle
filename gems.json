@@ -1,9 +1,8 @@
 {
-  "gems": [
+  "singleColorGems": [
     {
       "id": "gem_fire",
-      "name": "紅蓮の魔石",
-      "shortName": "火弾",
+      "name": "紅蓮",
       "attributes": ["fire"],
       "requirements": { "fire": 3 },
       "icon": "🔥",
@@ -13,8 +12,7 @@
     },
     {
       "id": "gem_water",
-      "name": "蒼氷の魔石",
-      "shortName": "水槍",
+      "name": "蒼霜",
       "attributes": ["water"],
       "requirements": { "water": 3 },
       "icon": "💧",
@@ -23,31 +21,18 @@
       "description": "水タイル3個以上で発動。氷の槍で攻撃。"
     },
     {
-      "id": "gem_nature_atk",
-      "name": "荊棘の魔石",
-      "shortName": "茨撃",
+      "id": "gem_nature",
+      "name": "碧棘",
       "attributes": ["nature"],
       "requirements": { "nature": 3 },
       "icon": "🌿",
       "type": "attack",
       "basePower": 140,
-      "description": "自然タイル3個以上で発動。鋭い茨で攻撃（水に有効）。"
-    },
-    {
-      "id": "gem_nature",
-      "name": "翠緑の魔石",
-      "shortName": "癒緑",
-      "attributes": ["nature"],
-      "requirements": { "nature": 3 },
-      "icon": "🍃",
-      "type": "heal",
-      "basePower": 220,
-      "description": "自然タイル3個以上で発動。森の癒しでHPを回復。"
+      "description": "自然タイル3個以上で発動。茨の鞭で攻撃。"
     },
     {
       "id": "gem_light",
-      "name": "閃光の魔石",
-      "shortName": "光撃",
+      "name": "閃光",
       "attributes": ["light"],
       "requirements": { "light": 3 },
       "icon": "✨",
@@ -56,20 +41,8 @@
       "description": "光タイル3個以上で発動。光の閃光で攻撃。"
     },
     {
-      "id": "gem_light_heal",
-      "name": "聖光の魔石",
-      "shortName": "聖癒",
-      "attributes": ["light"],
-      "requirements": { "light": 3 },
-      "icon": "💖",
-      "type": "heal",
-      "basePower": 200,
-      "description": "光タイル3個以上で発動。聖なる光でHPを回復。"
-    },
-    {
       "id": "gem_dark",
-      "name": "常闇の魔石",
-      "shortName": "闇蝕",
+      "name": "常闇",
       "attributes": ["dark"],
       "requirements": { "dark": 3 },
       "icon": "🌙",
@@ -78,9 +51,30 @@
       "description": "闇タイル3個以上で発動。闇の波動で攻撃。"
     },
     {
+      "id": "gem_nature_heal",
+      "name": "翠癒",
+      "attributes": ["nature"],
+      "requirements": { "nature": 3 },
+      "icon": "🍃",
+      "type": "heal",
+      "basePower": 220,
+      "description": "自然タイル3個以上で発動。森の癒しでHPを回復。"
+    },
+    {
+      "id": "gem_light_heal",
+      "name": "聖光",
+      "attributes": ["light"],
+      "requirements": { "light": 3 },
+      "icon": "💖",
+      "type": "heal",
+      "basePower": 200,
+      "description": "光タイル3個以上で発動。聖なる光でHPを回復。"
+    }
+  ],
+  "multiColorGems": [
+    {
       "id": "gem_steam",
-      "name": "濃霧の双魔石",
-      "shortName": "濃霧",
+      "name": "濃霧",
       "attributes": ["fire", "water"],
       "requirements": { "fire": 3, "water": 3 },
       "icon": "🌫️",
@@ -91,8 +85,7 @@
     },
     {
       "id": "gem_wildfire",
-      "name": "燎原の双魔石",
-      "shortName": "火自炎",
+      "name": "燎原",
       "attributes": ["fire", "nature"],
       "requirements": { "fire": 3, "nature": 3 },
       "icon": "🌋",
@@ -102,8 +95,7 @@
     },
     {
       "id": "gem_eclipse",
-      "name": "日蝕の双魔石",
-      "shortName": "光闇破",
+      "name": "日蝕",
       "attributes": ["light", "dark"],
       "requirements": { "light": 3, "dark": 3 },
       "icon": "🌗",
@@ -113,8 +105,7 @@
     },
     {
       "id": "gem_gale",
-      "name": "緑風の双魔石",
-      "shortName": "水自風",
+      "name": "緑風",
       "attributes": ["water", "nature"],
       "requirements": { "water": 3, "nature": 3 },
       "icon": "🌪️",
@@ -125,20 +116,18 @@
     },
     {
       "id": "gem_shadow_bind",
-      "name": "影縛の双魔石",
-      "shortName": "自闇縛",
+      "name": "縛影",
       "attributes": ["nature", "dark"],
       "requirements": { "nature": 3, "dark": 3 },
       "icon": "🕸️",
       "type": "delay",
       "basePower": 120,
-      "delayTurns": 1,
-      "description": "自然3個＋闇3個以上で発動。影の茨で敵全体の行動を1ターン遅らせる。"
+      "delayTurns": 2,
+      "description": "自然3個＋闇3個以上で発動。影の茨で敵全体の行動を2ターン遅らせる。"
     },
     {
       "id": "gem_earth_guard",
-      "name": "岩壁の双魔石",
-      "shortName": "岩壁盾",
+      "name": "岩壁",
       "attributes": ["nature", "light"],
       "requirements": { "nature": 3, "light": 3 },
       "icon": "🛡️",
@@ -149,8 +138,7 @@
     },
     {
       "id": "gem_mirage",
-      "name": "幻影の双魔石",
-      "shortName": "水闇嵐",
+      "name": "幻影",
       "attributes": ["water", "dark"],
       "requirements": { "water": 3, "dark": 3 },
       "icon": "🌊",
@@ -160,8 +148,7 @@
     },
     {
       "id": "gem_dragon_nova",
-      "name": "竜星の大魔石",
-      "shortName": "火光星",
+      "name": "竜星",
       "attributes": ["fire", "light"],
       "requirements": { "fire": 3, "light": 3 },
       "icon": "☄️",
