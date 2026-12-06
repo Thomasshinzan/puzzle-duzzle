@@ -1,5 +1,5 @@
-@import url("./components.css");
-@import url("./modals.css");
+@import url("./components.css?v=6");
+@import url("./modals.css?v=6");
 
 :root {
   --bg-dark: #11131a;

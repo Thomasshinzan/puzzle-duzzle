@@ -10,9 +10,9 @@ import {
   loadSavedProgress,
   clearSavedProgress,
   getAffinityMultiplier
-} from "./state.js";
-import { createUI } from "./ui.js";
-import { createBoardController } from "./board.js";
+} from "./state.js?v=6";
+import { createUI } from "./ui.js?v=6";
+import { createBoardController } from "./board.js?v=6";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -80,10 +80,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json"),
-    loadJsonSafe("./monsters.json"),
-    loadJsonSafe("./gems.json"),
-    loadJsonSafe("./stages.json", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=6"),
+    loadJsonSafe("./monsters.json?v=6"),
+    loadJsonSafe("./gems.json?v=6"),
+    loadJsonSafe("./stages.json?v=6", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {

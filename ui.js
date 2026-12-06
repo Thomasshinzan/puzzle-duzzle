@@ -1,4 +1,4 @@
-import { getDungeonProgress } from "./state.js";
+import { getDungeonProgress } from "./state.js?v=6";
 
 export function createUI(state, callbacks) {
   const dom = {
