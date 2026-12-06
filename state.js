@@ -80,6 +80,9 @@ export const state = {
   playerHp: 1000,
   playerMaxHp: 1000,
   damageReduction: 0,
+  battleTurn: 0,
+  enemyGrowthRatePerTurn: 0.08,
+  enemyGrowthMaxMultiplier: 2.5,
   enemies: [],
   targetEnemyIndex: 0,
   ownedGemIds: [],
@@ -159,6 +162,17 @@ export function clearSavedProgress() {
   } catch (err) {
     console.warn("セーブデータの削除に失敗しました:", err);
   }
+}
+
+// 敵の凶暴化：戦闘ターンが進むほど敵の攻撃力が上がる（①バランス調整）
+export function getEnemyGrowthMultiplier() {
+  const rate = state.enemyGrowthRatePerTurn ?? 0.08;
+  const max = state.enemyGrowthMaxMultiplier ?? 2.5;
+  return Math.min(max, 1 + rate * Math.max(0, state.battleTurn - 1));
+}
+
+export function getEffectiveEnemyAttack(enemy) {
+  return Math.round(enemy.attack * getEnemyGrowthMultiplier());
 }
 
 export function getAffinityMultiplier(gemAttributes, enemyAttribute) {

@@ -9,10 +9,12 @@ import {
   saveGameProgress,
   loadSavedProgress,
   clearSavedProgress,
-  getAffinityMultiplier
-} from "./state.js?v=6";
-import { createUI } from "./ui.js?v=6";
-import { createBoardController } from "./board.js?v=6";
+  getAffinityMultiplier,
+  getEnemyGrowthMultiplier,
+  getEffectiveEnemyAttack
+} from "./state.js?v=7";
+import { createUI } from "./ui.js?v=7";
+import { createBoardController } from "./board.js?v=7";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -80,10 +82,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=6"),
-    loadJsonSafe("./monsters.json?v=6"),
-    loadJsonSafe("./gems.json?v=6"),
-    loadJsonSafe("./stages.json?v=6", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=7"),
+    loadJsonSafe("./monsters.json?v=7"),
+    loadJsonSafe("./gems.json?v=7"),
+    loadJsonSafe("./stages.json?v=7", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -125,6 +127,8 @@ async function init() {
 
   state.playerMaxHp = data.player.maxHp;
   state.playerHp = data.player.maxHp;
+  state.enemyGrowthRatePerTurn = data.battle?.enemyGrowthRatePerTurn ?? 0.08;
+  state.enemyGrowthMaxMultiplier = data.battle?.enemyGrowthMaxMultiplier ?? 2.5;
 
   const saved = loadSavedProgress();
   // 魔石IDのリネーム移行（2026-12-06の整理: gem_nature_atk → gem_nature）
@@ -221,6 +225,7 @@ function startStage(stageIdx) {
 }
 
 function spawnEncounter(encounterEntry) {
+  state.battleTurn = 0;
   const monsterIds = Array.isArray(encounterEntry) ? encounterEntry : [encounterEntry];
   state.enemies = monsterIds
     .map((id) => state.monsterMap.get(id))
@@ -263,6 +268,7 @@ function renderAll() {
 
 async function resolveTurn() {
   state.isBusy = true;
+  state.battleTurn += 1;
   let waitForClearModal = false;
 
   try {
@@ -492,7 +498,9 @@ async function advanceEnemyTurns() {
     enemy.currentTurn--;
     if (enemy.currentTurn <= 0) {
       enemy.currentTurn = enemy.turnInterval;
-      const rawAttack = enemy.attack;
+      const rawAttack = getEffectiveEnemyAttack(enemy);
+      const growthPct = Math.round((getEnemyGrowthMultiplier() - 1) * 100);
+      const growthTag = growthPct > 0 ? `（凶暴化+${growthPct}%）` : "";
       const reduction = state.damageReduction;
       const finalDamage = Math.max(1, Math.round(rawAttack * (1 - reduction)));
 
@@ -501,10 +509,10 @@ async function advanceEnemyTurns() {
       if (reduction > 0) {
         state.damageReduction = 0;
         ui.setLog(
-          `防護が${enemy.name}の攻撃を軽減！ ${finalDamage} のダメージを受けた！`
+          `防護が${enemy.name}の攻撃${growthTag}を軽減！ ${finalDamage} のダメージを受けた！`
         );
       } else {
-        ui.setLog(`${enemy.name}の攻撃！ ${finalDamage} のダメージを受けた！`);
+        ui.setLog(`${enemy.name}の攻撃${growthTag}！ ${finalDamage} のダメージを受けた！`);
       }
 
       ui.renderBattleDialog();
