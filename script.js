@@ -12,9 +12,9 @@ import {
   getAffinityMultiplier,
   getEnemyGrowthMultiplier,
   getEffectiveEnemyAttack
-} from "./state.js?v=9";
-import { createUI } from "./ui.js?v=9";
-import { createBoardController } from "./board.js?v=9";
+} from "./state.js?v=10";
+import { createUI } from "./ui.js?v=10";
+import { createBoardController } from "./board.js?v=10";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -82,10 +82,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=9"),
-    loadJsonSafe("./monsters.json?v=9"),
-    loadJsonSafe("./gems.json?v=9"),
-    loadJsonSafe("./stages.json?v=9", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=10"),
+    loadJsonSafe("./monsters.json?v=10"),
+    loadJsonSafe("./gems.json?v=10"),
+    loadJsonSafe("./stages.json?v=10", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -501,9 +501,9 @@ async function advanceEnemyTurns() {
       enemy.currentTurn = enemy.turnInterval;
       enemy.actCount = (enemy.actCount ?? 0) + 1;
 
-      // お邪魔スキル：通常攻撃と交互に発動（対象タイルが無い時は通常攻撃）
+      // お邪魔スキル：初回の行動から通常攻撃と交互に発動（対象タイルが無い時は通常攻撃）
       const jamSkill = (enemy.skills || []).find((s) => s.type === "jam");
-      if (jamSkill && enemy.actCount % 2 === 0) {
+      if (jamSkill && enemy.actCount % 2 === 1) {
         const converted = boardCtrl.convertTilesToJunk(jamSkill.attr, jamSkill.count ?? 3);
         if (converted > 0) {
           const attrLabel = state.config?.attributes?.[jamSkill.attr]?.label ?? jamSkill.attr;
