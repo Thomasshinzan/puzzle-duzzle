@@ -125,6 +125,11 @@
         {
           "type": "jam",
           "attr": "fire"
+        },
+        {
+          "type": "nullify",
+          "attr": "light",
+          "duration": 3
         }
       ]
     },
@@ -140,7 +145,13 @@
       "exp": 145,
       "gold": 220,
       "dropSpellId": "gem_earth_guard",
-      "skills": []
+      "skills": [
+        {
+          "type": "nullify",
+          "attr": "dark",
+          "duration": 3
+        }
+      ]
     },
     {
       "id": "twin_wyvern",
@@ -154,7 +165,13 @@
       "exp": 170,
       "gold": 260,
       "dropSpellId": "gem_mirage",
-      "skills": []
+      "skills": [
+        {
+          "type": "nullify",
+          "attr": "nature",
+          "duration": 3
+        }
+      ]
     },
     {
       "id": "ancient_bahamut",

@@ -12,9 +12,9 @@ import {
   getAffinityMultiplier,
   getEnemyGrowthMultiplier,
   getEffectiveEnemyAttack
-} from "./state.js?v=11";
-import { createUI } from "./ui.js?v=11";
-import { createBoardController } from "./board.js?v=11";
+} from "./state.js?v=12";
+import { createUI } from "./ui.js?v=12";
+import { createBoardController } from "./board.js?v=12";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -82,10 +82,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=11"),
-    loadJsonSafe("./monsters.json?v=11"),
-    loadJsonSafe("./gems.json?v=11"),
-    loadJsonSafe("./stages.json?v=11", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=12"),
+    loadJsonSafe("./monsters.json?v=12"),
+    loadJsonSafe("./gems.json?v=12"),
+    loadJsonSafe("./stages.json?v=12", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -195,6 +195,8 @@ function selectDungeonAndStart(dungeonIdx) {
     : Math.max(0, Math.min(state.stages.length - 1, prog.stageIndex ?? 0));
 
   ui.showGameScreen();
+  // ダンジョン挑戦の開始時は全回復（ステージ間では回復しない）
+  state.playerHp = state.playerMaxHp;
   startStage(startIdx);
   state.isBusy = false;
 }
@@ -204,7 +206,10 @@ function startStage(stageIdx) {
   state.encounterIndex = 0;
   state.stageExp = 0;
   state.stageGold = 0;
-  state.playerHp = state.playerMaxHp;
+  // ステージ開始時の全回復はダンジョン1（チュートリアル）のみ。それ以外はHP持ち越し
+  if (state.dungeonIndex === 0) {
+    state.playerHp = state.playerMaxHp;
+  }
   state.damageReduction = 0;
   state.turnTimerActive = false;
 
@@ -230,13 +235,21 @@ function spawnEncounter(encounterEntry) {
   state.enemies = monsterIds
     .map((id) => state.monsterMap.get(id))
     .filter(Boolean)
-    .map((base) => ({
-      ...base,
-      hp: base.maxHp,
-      currentTurn: base.initialTurn ?? base.turnInterval,
-      rewardClaimed: false,
-      actCount: 0
-    }));
+    .map((base) => {
+      // ダンジョン別HP倍率（ダンジョン2以降のモンスターを硬くする）
+      const hpScale =
+        state.config?.battle?.dungeonHpMultipliers?.[state.dungeonIndex] ?? 1;
+      const scaledMaxHp = Math.round((base.maxHp * hpScale) / 5) * 5;
+      return {
+        ...base,
+        maxHp: scaledMaxHp,
+        hp: scaledMaxHp,
+        currentTurn: base.initialTurn ?? base.turnInterval,
+        rewardClaimed: false,
+        actCount: 0,
+        nullifyBuff: null
+      };
+    });
   state.targetEnemyIndex = 0;
 }
 
@@ -288,7 +301,26 @@ async function resolveTurn() {
     ui.renderSpellSlots();
 
     if (!waitForClearModal && !areAllEnemiesDefeated()) {
+      // 属性無効バフの残りターンを進める（プレイヤーの攻撃後に1ターン分）
+      state.enemies.forEach((enemy) => {
+        if (enemy.hp > 0 && enemy.nullifyBuff) {
+          enemy.nullifyBuff.turnsLeft -= 1;
+          if (enemy.nullifyBuff.turnsLeft <= 0) {
+            const label =
+              state.config?.attributes?.[enemy.nullifyBuff.attr]?.label ??
+              enemy.nullifyBuff.attr;
+            enemy.nullifyBuff = null;
+            ui.setLog(`${enemy.name}の${label}属性無効が解けた！`);
+          }
+        }
+      });
       await advanceEnemyTurns();
+      if (state.defeated) {
+        state.defeated = false;
+        state.playerHp = state.playerMaxHp;
+        state.damageReduction = 0;
+        ui.showStartScreen();
+      }
     }
   } catch (err) {
     console.error("ターン処理中にエラーが発生しました:", err);
@@ -303,8 +335,14 @@ async function resolveTurn() {
 
 function applyAoeDamage(gem, tileScale, comboMultiplier) {
   let hitCount = 0;
+  let blockedCount = 0;
   state.enemies.forEach((enemy, idx) => {
     if (enemy.hp <= 0) return;
+    // 属性無効バフ：この魔石の属性が無効化されている敵にはダメージが通らない
+    if (enemy.nullifyBuff && gem.attributes.includes(enemy.nullifyBuff.attr)) {
+      blockedCount++;
+      return;
+    }
     const affinityMult = getAffinityMultiplier(gem.attributes, enemy.attribute);
     const rawPower = Math.round(
       gem.basePower * tileScale * comboMultiplier * affinityMult
@@ -321,7 +359,7 @@ function applyAoeDamage(gem, tileScale, comboMultiplier) {
     }
   });
   getActiveTargetIndex();
-  return hitCount;
+  return { hitCount, blockedCount };
 }
 
 async function executeAmuletSequence(totalCombo) {
@@ -367,6 +405,23 @@ async function executeAmuletSequence(totalCombo) {
       const targetIdx = getActiveTargetIndex();
       const targetEnemy = state.enemies[targetIdx];
       if (targetEnemy) {
+        // 属性無効バフ：この魔石の属性が無効化されている間はダメージが通らない
+        if (
+          targetEnemy.nullifyBuff &&
+          gem.attributes.includes(targetEnemy.nullifyBuff.attr)
+        ) {
+          const nullifyLabel =
+            state.config?.attributes?.[targetEnemy.nullifyBuff.attr]?.label ??
+            targetEnemy.nullifyBuff.attr;
+          ui.setLog(
+            `[${i + 1}] ${gem.name}発動！しかし${targetEnemy.name}は${nullifyLabel}属性を無効化している！`
+          );
+          ui.renderBattleDialog();
+          await wait(550);
+          slotStates[i] = "";
+          ui.renderSpellSlots(slotStates);
+          continue;
+        }
         const affinityMult = getAffinityMultiplier(gem.attributes, targetEnemy.attribute);
         const rawPower = Math.round(
           gem.basePower * tileScale * comboMultiplier * affinityMult
@@ -389,13 +444,15 @@ async function executeAmuletSequence(totalCombo) {
         }
       }
     } else if (gem.type === "aoe") {
-      const hitCount = applyAoeDamage(gem, tileScale, comboMultiplier);
-      ui.setLog(`[${i + 1}] ${gem.name}発動！敵全体（${hitCount}体）に全体攻撃！`);
+      const { hitCount, blockedCount } = applyAoeDamage(gem, tileScale, comboMultiplier);
+      const blockedTag = blockedCount > 0 ? `（${blockedCount}体は属性無効で効かない！）` : "";
+      ui.setLog(`[${i + 1}] ${gem.name}発動！敵全体（${hitCount}体）に全体攻撃！${blockedTag}`);
     } else if (gem.type === "aoe_heal") {
-      const hitCount = applyAoeDamage(gem, tileScale, comboMultiplier);
+      const { hitCount, blockedCount } = applyAoeDamage(gem, tileScale, comboMultiplier);
+      const blockedTag = blockedCount > 0 ? `（${blockedCount}体は属性無効で効かない！）` : "";
       const rawHeal = Math.round((gem.healPower ?? 150) * tileScale * comboMultiplier);
       state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
-      ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！`);
+      ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！${blockedTag}`);
     } else if (gem.type === "heal") {
       const rawHeal = Math.round(gem.basePower * tileScale * comboMultiplier);
       state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
@@ -501,6 +558,23 @@ async function advanceEnemyTurns() {
       enemy.currentTurn = enemy.turnInterval;
       enemy.actCount = (enemy.actCount ?? 0) + 1;
 
+      // 属性無効スキル：バフが切れている時に詠唱する（行動を消費、切れたら張り直す）
+      const nullifySkill = (enemy.skills || []).find((s) => s.type === "nullify");
+      if (nullifySkill && !enemy.nullifyBuff) {
+        enemy.nullifyBuff = {
+          attr: nullifySkill.attr,
+          turnsLeft: nullifySkill.duration ?? 3
+        };
+        const nullifyLabel =
+          state.config?.attributes?.[nullifySkill.attr]?.label ?? nullifySkill.attr;
+        ui.setLog(
+          `${enemy.name}のスキル！ ${nullifyLabel}属性の攻撃を無効化した！（${enemy.nullifyBuff.turnsLeft}ターン）`
+        );
+        ui.renderBattleDialog();
+        await wait(550);
+        continue;
+      }
+
       // お邪魔スキル：初回の行動から通常攻撃と交互に発動（対象タイルが無い時は通常攻撃）
       const jamSkill = (enemy.skills || []).find((s) => s.type === "jam");
       if (jamSkill && enemy.actCount % 2 === 1) {
@@ -538,10 +612,19 @@ async function advanceEnemyTurns() {
       await wait(550);
 
       if (state.playerHp === 0) {
-        ui.setLog("HPが0になった！（戦闘不能のためHPを全回復します）");
-        await wait(1000);
-        state.playerHp = state.playerMaxHp;
-        ui.renderPlayerHp();
+        if (state.dungeonIndex === 0) {
+          // ダンジョン1（チュートリアル）のみ、その場で全回復して戦闘継続
+          ui.setLog("HPが0になった！（戦闘不能のためHPを全回復します）");
+          await wait(1000);
+          state.playerHp = state.playerMaxHp;
+          ui.renderPlayerHp();
+        } else {
+          // ダンジョン2以降は敗北：挑戦終了としてタイトルへ戻す
+          ui.setLog("HPが0になった…敗北した！");
+          await wait(1200);
+          state.defeated = true;
+          return;
+        }
       }
     }
   }

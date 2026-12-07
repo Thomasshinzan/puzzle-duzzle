@@ -1,4 +1,4 @@
-import { getDungeonProgress, getEffectiveEnemyAttack } from "./state.js?v=11";
+import { getDungeonProgress, getEffectiveEnemyAttack } from "./state.js?v=12";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -192,9 +192,14 @@ export function createUI(state, callbacks) {
       const turnText = isMulti
         ? `${enemy.currentTurn}/${enemy.turnInterval}T`
         : `あと ${enemy.currentTurn} / ${enemy.turnInterval} ターン`;
-      const statsText = isMulti
-        ? `攻${getEffectiveEnemyAttack(enemy)} 防${enemy.defense}`
-        : `攻撃 ${getEffectiveEnemyAttack(enemy)} / 防御 ${enemy.defense} / ${enemy.turnInterval}T毎`;
+      const nullifyText = enemy.nullifyBuff
+        ? ` / ${state.config.attributes[enemy.nullifyBuff.attr]?.label ?? enemy.nullifyBuff.attr}無効あと${enemy.nullifyBuff.turnsLeft}T`
+        : "";
+      const statsText =
+        (isMulti
+          ? `攻${getEffectiveEnemyAttack(enemy)} 防${enemy.defense}`
+          : `攻撃 ${getEffectiveEnemyAttack(enemy)} / 防御 ${enemy.defense} / ${enemy.turnInterval}T毎`) +
+        nullifyText;
 
       card.innerHTML = `
         ${targetBadgeHtml}
