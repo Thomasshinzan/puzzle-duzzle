@@ -1,4 +1,9 @@
-import { getDungeonProgress, getEffectiveEnemyAttack } from "./state.js?v=12";
+import {
+  getDungeonProgress,
+  getEffectiveEnemyAttack,
+  getPlayerLevel,
+  getGemLevel
+} from "./state.js?v=13";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -71,7 +76,7 @@ export function createUI(state, callbacks) {
       (d) => getDungeonProgress(d.id).cleared
     ).length;
     const gemCount = state.ownedGemIds?.length || 0;
-    dom.startProgressBadge.textContent = `所持魔石 ${gemCount}個 ・ クリア済ダンジョン ${clearedCount}/${totalDungeons}`;
+    dom.startProgressBadge.textContent = `Lv${getPlayerLevel()} ・ 所持魔石 ${gemCount}個 ・ クリア済ダンジョン ${clearedCount}/${totalDungeons}`;
   }
 
   function openDungeonModal() {
@@ -284,7 +289,7 @@ export function createUI(state, callbacks) {
     card.innerHTML = `
       <span class="slot-order-badge">${idx + 1}</span>
       <span class="slot-icon">${gem.icon}</span>
-      <span class="slot-name">${gem.name}</span>
+      <span class="slot-name">${gem.name}${getGemLevel(gem.id) > 1 ? ` Lv${getGemLevel(gem.id)}` : ""}</span>
       <div class="slot-reqs">${reqBadges}</div>
     `;
 
@@ -364,7 +369,7 @@ export function createUI(state, callbacks) {
 
   function renderPlayerHp() {
     const pct = Math.max(0, (state.playerHp / state.playerMaxHp) * 100);
-    dom.playerHpText.textContent = `${state.playerHp} / ${state.playerMaxHp}`;
+    dom.playerHpText.textContent = `Lv${getPlayerLevel()} ${state.playerHp} / ${state.playerMaxHp}`;
     dom.playerHpFill.style.width = `${pct}%`;
   }
 
@@ -429,7 +434,7 @@ export function createUI(state, callbacks) {
         <span class="gem-item-icon">${gem.icon}</span>
         <div class="gem-item-body">
           <div class="gem-item-top">
-            <span class="gem-item-name">${gem.name}（${reqText}）${equippedBadge}</span>
+            <span class="gem-item-name">${gem.name}${getGemLevel(gem.id) > 1 ? ` Lv${getGemLevel(gem.id)}` : ""}（${reqText}）${equippedBadge}</span>
             <span class="gem-item-power">${typeLabel}</span>
           </div>
           <div class="gem-item-desc">${gem.description}</div>
@@ -472,6 +477,8 @@ export function createUI(state, callbacks) {
     goldGained,
     droppedGem,
     isNewGem,
+    dropLevel = 0,
+    playerLevelUp = 0,
     isFinalStage
   }) {
     if (!dom.clearModal) {
@@ -490,16 +497,25 @@ export function createUI(state, callbacks) {
         : stage.name;
     }
     if (dom.clearSummaryText) {
-      dom.clearSummaryText.textContent = isFinalStage
+      const baseText = isFinalStage
         ? `獲得 EXP +${expGained} / GOLD +${goldGained} — 全5ステージ制覇！`
         : `獲得 EXP +${expGained} / GOLD +${goldGained}`;
+      dom.clearSummaryText.textContent =
+        playerLevelUp > 0
+          ? `${baseText} レベルアップ！ Lv${playerLevelUp}になった！`
+          : baseText;
     }
 
     if (droppedGem && dom.rewardGemBox) {
       dom.rewardGemBox.classList.remove("hidden");
       if (dom.rewardGemIcon) dom.rewardGemIcon.textContent = droppedGem.icon;
       if (dom.rewardGemName) {
-        dom.rewardGemName.textContent = `${droppedGem.name}${isNewGem ? "（NEW!）" : ""}`;
+        const rewardSuffix = isNewGem
+          ? "（NEW!）"
+          : dropLevel > 0
+            ? `（Lv${dropLevel}にアップ！）`
+            : "";
+        dom.rewardGemName.textContent = `${droppedGem.name}${rewardSuffix}`;
       }
       if (dom.rewardGemDesc) dom.rewardGemDesc.textContent = droppedGem.description;
     } else if (dom.rewardGemBox) {

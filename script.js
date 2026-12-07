@@ -11,10 +11,11 @@ import {
   clearSavedProgress,
   getAffinityMultiplier,
   getEnemyGrowthMultiplier,
-  getEffectiveEnemyAttack
-} from "./state.js?v=12";
-import { createUI } from "./ui.js?v=12";
-import { createBoardController } from "./board.js?v=12";
+  getEffectiveEnemyAttack,
+  getPlayerLevel
+} from "./state.js?v=13";
+import { createUI } from "./ui.js?v=13";
+import { createBoardController } from "./board.js?v=13";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -82,10 +83,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=12"),
-    loadJsonSafe("./monsters.json?v=12"),
-    loadJsonSafe("./gems.json?v=12"),
-    loadJsonSafe("./stages.json?v=12", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=13"),
+    loadJsonSafe("./monsters.json?v=13"),
+    loadJsonSafe("./gems.json?v=13"),
+    loadJsonSafe("./stages.json?v=13", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -142,11 +143,20 @@ async function init() {
     state.ownedGemIds = [...new Set([...validSavedOwned, ...state.singleColorGemIds])];
     state.slots = buildNormalizedSlots(savedEquipped);
     state.dungeonProgress = saved.dungeonProgress || {};
+    state.totalExp = saved.totalExp ?? 0;
+    state.gemLevels = saved.gemLevels ?? {};
   } else {
     applyInitialLoadout();
     state.dungeonProgress = {};
+    state.totalExp = 0;
+    state.gemLevels = {};
     saveGameProgress();
   }
+
+  // 所持魔石のレベル初期値をそろえる（未登録はLv1）
+  state.ownedGemIds.forEach((id) => {
+    if (!(id in state.gemLevels)) state.gemLevels[id] = 1;
+  });
 
   boardCtrl.bindBoardEvents();
   ui.showStartScreen();
@@ -169,6 +179,11 @@ function applyInitialLoadout() {
 function resetAllProgress({ returnToTitle = false } = {}) {
   clearSavedProgress();
   applyInitialLoadout();
+  state.totalExp = 0;
+  state.gemLevels = {};
+  state.ownedGemIds.forEach((id) => {
+    state.gemLevels[id] = 1;
+  });
   state.dungeonIndex = 0;
   state.dungeonProgress = {};
   state.stageIndex = 0;
@@ -497,14 +512,42 @@ async function executeAmuletSequence(totalCombo) {
       return false;
     }
 
-    const rewardId = stage.rewardGemId;
-    const droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
+    // ドロップ報酬：ダンジョン1は固定報酬、ダンジョン2以降は多色魔石からランダム
+    // すでに持っている魔石が出たら、その魔石のレベルが上がる
+    let droppedGem = null;
     let isNewGem = false;
-
-    if (droppedGem && !state.ownedGemIds.includes(rewardId)) {
-      state.ownedGemIds.push(rewardId);
-      isNewGem = true;
+    let dropLevel = 0;
+    if (state.dungeonIndex === 0) {
+      const rewardId = stage.rewardGemId;
+      droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
+      if (droppedGem && !state.ownedGemIds.includes(rewardId)) {
+        state.ownedGemIds.push(rewardId);
+        state.gemLevels[rewardId] = 1;
+        isNewGem = true;
+      }
+    } else {
+      const dropPool = [...state.gemMap.keys()].filter(
+        (id) => !state.singleColorGemIds.includes(id)
+      );
+      if (dropPool.length > 0) {
+        const dropId = dropPool[Math.floor(Math.random() * dropPool.length)];
+        droppedGem = state.gemMap.get(dropId);
+        if (state.ownedGemIds.includes(dropId)) {
+          state.gemLevels[dropId] = (state.gemLevels[dropId] ?? 1) + 1;
+          dropLevel = state.gemLevels[dropId];
+        } else {
+          state.ownedGemIds.push(dropId);
+          state.gemLevels[dropId] = 1;
+          isNewGem = true;
+        }
+      }
     }
+
+    // 経験値を蓄積し、レベルアップ判定（レベルはセーブに残る）
+    const prevLevel = getPlayerLevel(state.totalExp);
+    state.totalExp += state.stageExp;
+    const nowLevel = getPlayerLevel(state.totalExp);
+    const playerLevelUp = nowLevel > prevLevel ? nowLevel : 0;
 
     const isFinalStage = state.stageIndex >= state.stages.length - 1;
     const prevProg = getDungeonProgress(dungeon.id);
@@ -528,11 +571,17 @@ async function executeAmuletSequence(totalCombo) {
       goldGained: state.stageGold,
       droppedGem,
       isNewGem,
+      dropLevel,
+      playerLevelUp,
       isFinalStage
     });
 
     if (!modalShown) {
-      const rewardMsg = droppedGem ? `【${droppedGem.name}】を獲得！` : "";
+      const rewardMsg = droppedGem
+        ? dropLevel > 0
+          ? `【${droppedGem.name}】のレベルが${dropLevel}に上がった！`
+          : `【${droppedGem.name}】を獲得！`
+        : "";
       ui.setLog(`${stage.name} クリア！ ${rewardMsg}`);
       if (!isFinalStage) {
         await wait(1400);

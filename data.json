@@ -47,7 +47,18 @@
     }
   },
   "player": {
-    "maxHp": 1000
+    "maxHp": 1000,
+    "levelThresholds": [
+      600,
+      1400,
+      2600,
+      4000,
+      5800,
+      8200,
+      11200,
+      15000,
+      19800
+    ]
   },
   "battle": {
     "enemyGrowthRatePerTurn": 0.08,

@@ -70,6 +70,8 @@ export const state = {
   encounterIndex: 0,
   stageExp: 0,
   stageGold: 0,
+  totalExp: 0,
+  gemLevels: {},
   cols: 6,
   rows: 5,
   moveTimeSec: 6.0,
@@ -120,7 +122,9 @@ export function saveGameProgress() {
     const payload = {
       dungeonProgress: state.dungeonProgress,
       ownedGemIds: [...state.ownedGemIds],
-      equippedGemIds: state.slots.map((g) => (g ? g.id : null))
+      equippedGemIds: state.slots.map((g) => (g ? g.id : null)),
+      totalExp: state.totalExp,
+      gemLevels: { ...state.gemLevels }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
   } catch (err) {
@@ -165,6 +169,19 @@ export function clearSavedProgress() {
 }
 
 // 敵の凶暴化：戦闘ターンが進むほど敵の攻撃力が上がる（①バランス調整）
+// プレイヤーレベル：累積EXPがしきい値に達するごとに+1（しきい値はdata.jsonのplayer.levelThresholds）
+export function getPlayerLevel(exp = state.totalExp) {
+  const thresholds = state.config?.player?.levelThresholds ?? [
+    600, 1400, 2600, 4000, 5800, 8200, 11200, 15000, 19800
+  ];
+  return 1 + thresholds.filter((t) => exp >= t).length;
+}
+
+// 魔石レベル：所持した時点をLv1とし、重複ドロップで上がる（効果は後付け予定）
+export function getGemLevel(gemId) {
+  return state.gemLevels?.[gemId] ?? 1;
+}
+
 export function getEnemyGrowthMultiplier() {
   const rate = state.enemyGrowthRatePerTurn ?? 0.08;
   const max = state.enemyGrowthMaxMultiplier ?? 2.5;
