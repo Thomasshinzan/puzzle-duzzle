@@ -2,21 +2,49 @@
   "board": {
     "cols": 6,
     "rows": 5,
-    "moveTimeSec": 5.0
+    "moveTimeSec": 6.0
   },
   "attributes": {
-    "fire":   { "label": "火", "symbol": "🔥" },
-    "water":  { "label": "水", "symbol": "💧" },
-    "nature": { "label": "自然", "symbol": "🍃" },
-    "light":  { "label": "光", "symbol": "✨" },
-    "dark":   { "label": "闇", "symbol": "🌙" }
+    "fire": {
+      "label": "火",
+      "symbol": "🔥"
+    },
+    "water": {
+      "label": "水",
+      "symbol": "💧"
+    },
+    "nature": {
+      "label": "自然",
+      "symbol": "🍃"
+    },
+    "light": {
+      "label": "光",
+      "symbol": "✨"
+    },
+    "dark": {
+      "label": "闇",
+      "symbol": "🌙"
+    }
   },
   "typeChart": {
-    "fire":   { "nature": 1.5, "water": 0.5 },
-    "water":  { "fire": 1.5, "nature": 0.5 },
-    "nature": { "water": 1.5, "fire": 0.5 },
-    "light":  { "dark": 1.5 },
-    "dark":   { "light": 1.5 }
+    "fire": {
+      "nature": 1.5,
+      "water": 0.5
+    },
+    "water": {
+      "fire": 1.5,
+      "nature": 0.5
+    },
+    "nature": {
+      "water": 1.5,
+      "fire": 0.5
+    },
+    "light": {
+      "dark": 1.5
+    },
+    "dark": {
+      "light": 1.5
+    }
   },
   "player": {
     "maxHp": 1000

@@ -72,7 +72,7 @@ export const state = {
   stageGold: 0,
   cols: 6,
   rows: 5,
-  moveTimeSec: 5.0,
+  moveTimeSec: 6.0,
   attrKeys: [],
   board: [],
   tileEls: new Map(),

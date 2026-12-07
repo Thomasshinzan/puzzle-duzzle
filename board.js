@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=10";
+import { state, wait } from "./state.js?v=11";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -332,17 +332,12 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     return totalCombo;
   }
 
-  // 敵スキル用：指定属性のタイルを最大count個までお邪魔タイルに変える
-  function convertTilesToJunk(attr, count) {
-    const candidates = [];
+  // 敵スキル用：指定属性のタイルをすべてお邪魔タイルに変える
+  function convertTilesToJunk(attr) {
+    const targets = [];
     state.board.forEach((tileObj, idx) => {
-      if (tileObj && tileObj.attr === attr) candidates.push(idx);
+      if (tileObj && tileObj.attr === attr) targets.push(idx);
     });
-    for (let i = candidates.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-    }
-    const targets = candidates.slice(0, count);
     targets.forEach((idx) => {
       const tileObj = state.board[idx];
       tileObj.attr = "junk";
