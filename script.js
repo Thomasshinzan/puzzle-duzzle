@@ -12,9 +12,9 @@ import {
   getAffinityMultiplier,
   getEnemyGrowthMultiplier,
   getEffectiveEnemyAttack
-} from "./state.js?v=8";
-import { createUI } from "./ui.js?v=8";
-import { createBoardController } from "./board.js?v=8";
+} from "./state.js?v=9";
+import { createUI } from "./ui.js?v=9";
+import { createBoardController } from "./board.js?v=9";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -82,10 +82,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=8"),
-    loadJsonSafe("./monsters.json?v=8"),
-    loadJsonSafe("./gems.json?v=8"),
-    loadJsonSafe("./stages.json?v=8", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=9"),
+    loadJsonSafe("./monsters.json?v=9"),
+    loadJsonSafe("./gems.json?v=9"),
+    loadJsonSafe("./stages.json?v=9", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -234,7 +234,8 @@ function spawnEncounter(encounterEntry) {
       ...base,
       hp: base.maxHp,
       currentTurn: base.initialTurn ?? base.turnInterval,
-      rewardClaimed: false
+      rewardClaimed: false,
+      actCount: 0
     }));
   state.targetEnemyIndex = 0;
 }
@@ -498,6 +499,23 @@ async function advanceEnemyTurns() {
     enemy.currentTurn--;
     if (enemy.currentTurn <= 0) {
       enemy.currentTurn = enemy.turnInterval;
+      enemy.actCount = (enemy.actCount ?? 0) + 1;
+
+      // お邪魔スキル：通常攻撃と交互に発動（対象タイルが無い時は通常攻撃）
+      const jamSkill = (enemy.skills || []).find((s) => s.type === "jam");
+      if (jamSkill && enemy.actCount % 2 === 0) {
+        const converted = boardCtrl.convertTilesToJunk(jamSkill.attr, jamSkill.count ?? 3);
+        if (converted > 0) {
+          const attrLabel = state.config?.attributes?.[jamSkill.attr]?.label ?? jamSkill.attr;
+          ui.setLog(
+            `${enemy.name}のスキル！ ${attrLabel}のタイル${converted}個がお邪魔タイルに変わった！`
+          );
+          ui.renderBattleDialog();
+          await wait(550);
+          continue;
+        }
+      }
+
       const rawAttack = getEffectiveEnemyAttack(enemy);
       const growthPct = Math.round((getEnemyGrowthMultiplier() - 1) * 100);
       const growthTag = growthPct > 0 ? `（凶暴化+${growthPct}%）` : "";

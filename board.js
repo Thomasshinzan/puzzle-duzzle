@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=8";
+import { state, wait } from "./state.js?v=9";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -36,6 +36,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function getOrCreateTileEl(tileObj) {
     let el = state.tileEls.get(tileObj.uid);
     if (!el) {
+      const isJunk = tileObj.attr === "junk";
       const attrInfo = state.config.attributes[tileObj.attr];
       el = document.createElement("div");
       el.className = "tile";
@@ -43,7 +44,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
       const inner = document.createElement("div");
       inner.className = `tile-inner attr-${tileObj.attr}`;
-      inner.textContent = attrInfo.symbol;
+      inner.textContent = isJunk ? "✖" : attrInfo.symbol;
       el.appendChild(inner);
 
       puzzleBoardEl.appendChild(el);
@@ -209,7 +210,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
       for (let c = 0; c <= state.cols - 3; c++) {
         const i = r * state.cols + c;
         const a = state.board[i]?.attr;
-        if (a && a === state.board[i + 1]?.attr && a === state.board[i + 2]?.attr) {
+        if (a && a !== "junk" && a === state.board[i + 1]?.attr && a === state.board[i + 2]?.attr) {
           matched.add(i);
           matched.add(i + 1);
           matched.add(i + 2);
@@ -223,6 +224,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         const a = state.board[i]?.attr;
         if (
           a &&
+          a !== "junk" &&
           a === state.board[i + state.cols]?.attr &&
           a === state.board[i + state.cols * 2]?.attr
         ) {
@@ -255,10 +257,29 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         if (el) el.classList.add("matched");
       });
 
+      // お邪魔タイルはマッチの隣にあると巻き込まれて消える（マナ・効果なし）
+      const swept = new Set();
+      matched.forEach((idx) => {
+        const r = Math.floor(idx / state.cols);
+        const c = idx % state.cols;
+        const neighbors = [];
+        if (r > 0) neighbors.push(idx - state.cols);
+        if (r < state.rows - 1) neighbors.push(idx + state.cols);
+        if (c > 0) neighbors.push(idx - 1);
+        if (c < state.cols - 1) neighbors.push(idx + 1);
+        neighbors.forEach((nIdx) => {
+          if (state.board[nIdx]?.attr === "junk") swept.add(nIdx);
+        });
+      });
+      swept.forEach((idx) => {
+        const el = state.tileEls.get(state.board[idx].uid);
+        if (el) el.classList.add("matched");
+      });
+
       ui.renderManaPool();
       await wait(260);
 
-      matched.forEach((idx) => {
+      [...matched, ...swept].forEach((idx) => {
         const tileObj = state.board[idx];
         const el = state.tileEls.get(tileObj.uid);
         if (el) el.remove();
@@ -311,6 +332,28 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     return totalCombo;
   }
 
+  // 敵スキル用：指定属性のタイルを最大count個までお邪魔タイルに変える
+  function convertTilesToJunk(attr, count) {
+    const candidates = [];
+    state.board.forEach((tileObj, idx) => {
+      if (tileObj && tileObj.attr === attr) candidates.push(idx);
+    });
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    const targets = candidates.slice(0, count);
+    targets.forEach((idx) => {
+      const tileObj = state.board[idx];
+      tileObj.attr = "junk";
+      const el = state.tileEls.get(tileObj.uid);
+      if (el) el.remove();
+      state.tileEls.delete(tileObj.uid);
+    });
+    if (targets.length > 0) renderBoard();
+    return targets.length;
+  }
+
   return {
     createInitialBoard,
     renderBoard,
@@ -318,6 +361,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     resolveMatchesAndCascade,
     startMoveTimer,
     stopMoveTimer,
-    commitTurnAction
+    commitTurnAction,
+    convertTilesToJunk
   };
 }

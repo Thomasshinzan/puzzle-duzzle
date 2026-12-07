@@ -1,5 +1,5 @@
-@import url("./components.css?v=8");
-@import url("./modals.css?v=8");
+@import url("./components.css?v=9");
+@import url("./modals.css?v=9");
 
 :root {
   --bg-dark: #11131a;
@@ -440,6 +440,7 @@ html, body {
 .attr-nature { background: radial-gradient(circle at 30% 30%, #4ade80, var(--nature)); border-color: var(--nature); }
 .attr-light  { background: radial-gradient(circle at 30% 30%, #fde047, var(--light)); border-color: var(--light); }
 .attr-dark   { background: radial-gradient(circle at 30% 30%, #c084fc, var(--dark)); border-color: var(--dark); }
+.attr-junk   { background: radial-gradient(circle at 30% 30%, #9ca3af, #374151); border-color: #374151; color: #e5e7eb; }
 
 .bg-fire   { background: var(--fire); }
 .bg-water  { background: var(--water); }

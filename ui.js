@@ -1,4 +1,4 @@
-import { getDungeonProgress, getEffectiveEnemyAttack } from "./state.js?v=8";
+import { getDungeonProgress, getEffectiveEnemyAttack } from "./state.js?v=9";
 
 export function createUI(state, callbacks) {
   const dom = {

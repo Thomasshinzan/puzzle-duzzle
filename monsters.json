@@ -54,7 +54,13 @@
       "exp": 60,
       "gold": 90,
       "dropSpellId": "gem_nature",
-      "skills": []
+      "skills": [
+        {
+          "type": "jam",
+          "attr": "water",
+          "count": 2
+        }
+      ]
     },
     {
       "id": "flame_drake",
@@ -97,7 +103,13 @@
       "exp": 140,
       "gold": 210,
       "dropSpellId": "gem_nature",
-      "skills": []
+      "skills": [
+        {
+          "type": "jam",
+          "attr": "light",
+          "count": 3
+        }
+      ]
     },
     {
       "id": "shadow_knight",
@@ -111,7 +123,13 @@
       "exp": 130,
       "gold": 190,
       "dropSpellId": "gem_dark",
-      "skills": []
+      "skills": [
+        {
+          "type": "jam",
+          "attr": "fire",
+          "count": 3
+        }
+      ]
     },
     {
       "id": "light_paladin",
