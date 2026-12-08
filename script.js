@@ -17,9 +17,9 @@ import {
   getPlayerMaxHp,
   getPlayerDamageMultiplier,
   getGemPowerMultiplier
-} from "./state.js?v=16";
-import { createUI } from "./ui.js?v=16";
-import { createBoardController } from "./board.js?v=16";
+} from "./state.js?v=17";
+import { createUI } from "./ui.js?v=17";
+import { createBoardController } from "./board.js?v=17";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -87,10 +87,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=16"),
-    loadJsonSafe("./monsters.json?v=16"),
-    loadJsonSafe("./gems.json?v=16"),
-    loadJsonSafe("./stages.json?v=16", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=17"),
+    loadJsonSafe("./monsters.json?v=17"),
+    loadJsonSafe("./gems.json?v=17"),
+    loadJsonSafe("./stages.json?v=17", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -384,13 +384,21 @@ async function resolveTurn() {
   }
 }
 
+// 属性無効はプレイヤーへのデバフ：いずれかの敵が張っている間、
+// その属性を含む魔石のダメージは全ての敵に通らない（張った敵が倒れると解除）
+function getNullifiedAttrForGem(gem) {
+  return gem.attributes.find((attr) =>
+    state.enemies.some((e) => e.hp > 0 && e.nullifyBuff?.attr === attr)
+  );
+}
+
 function applyAoeDamage(gem, tileScale, comboMultiplier) {
   let hitCount = 0;
   let blockedCount = 0;
+  const nullifiedAttr = getNullifiedAttrForGem(gem);
   state.enemies.forEach((enemy, idx) => {
     if (enemy.hp <= 0) return;
-    // 属性無効バフ：この魔石の属性が無効化されている敵にはダメージが通らない
-    if (enemy.nullifyBuff && gem.attributes.includes(enemy.nullifyBuff.attr)) {
+    if (nullifiedAttr) {
       blockedCount++;
       return;
     }
@@ -461,16 +469,13 @@ async function executeAmuletSequence(totalCombo) {
       const targetIdx = getActiveTargetIndex();
       const targetEnemy = state.enemies[targetIdx];
       if (targetEnemy) {
-        // 属性無効バフ：この魔石の属性が無効化されている間はダメージが通らない
-        if (
-          targetEnemy.nullifyBuff &&
-          gem.attributes.includes(targetEnemy.nullifyBuff.attr)
-        ) {
+        // 属性無効デバフ：その属性を含む魔石のダメージは全ての敵に通らない
+        const nullifiedAttr = getNullifiedAttrForGem(gem);
+        if (nullifiedAttr) {
           const nullifyLabel =
-            state.config?.attributes?.[targetEnemy.nullifyBuff.attr]?.label ??
-            targetEnemy.nullifyBuff.attr;
+            state.config?.attributes?.[nullifiedAttr]?.label ?? nullifiedAttr;
           ui.setLog(
-            `[${i + 1}] ${gem.name}発動！しかし${targetEnemy.name}は${nullifyLabel}属性を無効化している！`
+            `[${i + 1}] ${gem.name}発動！しかし${nullifyLabel}属性は無効化されている！`
           );
           ui.renderBattleDialog();
           await wait(550);
