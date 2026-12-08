@@ -2,8 +2,10 @@ import {
   getDungeonProgress,
   getEffectiveEnemyAttack,
   getPlayerLevel,
-  getGemLevel
-} from "./state.js?v=14";
+  getGemLevel,
+  getGemExp,
+  getGemLevelThresholds
+} from "./state.js?v=15";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -28,12 +30,13 @@ export function createUI(state, callbacks) {
     playerHpFill: document.getElementById("player-hp-fill"),
     moveTimerText: document.getElementById("move-timer-text"),
     moveTimerFill: document.getElementById("move-timer-fill"),
-    deckModal: document.getElementById("deck-modal"),
+    deckScreen: document.getElementById("deck-screen"),
     closeDeckBtn: document.getElementById("close-deck-btn"),
-    modalSlotsGrid: document.getElementById("modal-slots-grid"),
-    selectedSlotInfo: document.getElementById("selected-slot-info"),
+    deckSlotsGrid: document.getElementById("deck-slots-grid"),
+    deckSelectedSlotInfo: document.getElementById("deck-selected-slot-info"),
     clearAllSlotsBtn: document.getElementById("clear-all-slots-btn"),
-    gemInventoryList: document.getElementById("gem-inventory-list"),
+    deckGemGrid: document.getElementById("deck-gem-grid"),
+    deckGemDetail: document.getElementById("deck-gem-detail"),
     clearModal: document.getElementById("clear-modal"),
     clearBanner: document.getElementById("clear-banner"),
     clearStageName: document.getElementById("clear-modal-title"),
@@ -47,6 +50,7 @@ export function createUI(state, callbacks) {
   };
 
   let selectedSlotIdx = 0;
+  let selectedGemId = null;
 
   function findNextEmptySlot(startIdx = 0) {
     const len = state.slots.length;
@@ -373,8 +377,77 @@ export function createUI(state, callbacks) {
     dom.playerHpFill.style.width = `${pct}%`;
   }
 
-  function renderDeckModal() {
-    dom.modalSlotsGrid.innerHTML = "";
+  function gemTypeLabel(gem) {
+    return gem.type === "heal"
+      ? `回復 ${gem.basePower}`
+      : gem.type === "shield"
+        ? `被ダメ${Math.round((gem.reduction ?? 0.5) * 100)}%軽減`
+        : gem.type === "aoe"
+          ? `全体 ${gem.basePower}`
+          : gem.type === "aoe_heal"
+            ? `全体${gem.basePower}/癒${gem.healPower ?? 150}`
+            : gem.type === "delay"
+              ? `遅延 ${gem.delayTurns ?? 1}T`
+              : `威力 ${gem.basePower}`;
+  }
+
+  function renderGemDetail() {
+    if (!dom.deckGemDetail) return;
+    const gem = selectedGemId ? state.gemMap.get(selectedGemId) : null;
+    if (!gem) {
+      dom.deckGemDetail.innerHTML = `<div class="deck-detail-empty">下の魔石をタップすると詳細が表示されます</div>`;
+      return;
+    }
+
+    const level = getGemLevel(gem.id);
+    const exp = getGemExp(gem.id);
+    const thresholds = getGemLevelThresholds();
+    const nextThreshold = thresholds[level - 1];
+    const expText =
+      nextThreshold == null
+        ? `EXP ${exp}（最大レベル）`
+        : `EXP ${exp} / 次のLvまで あと${nextThreshold - exp}`;
+    const reqText = Object.entries(gem.requirements)
+      .map(([attr, cnt]) => `${state.config.attributes[attr].label}${cnt}`)
+      .join("＋");
+    const equippedSlotIndex = state.slots.findIndex((s) => s && s.id === gem.id);
+
+    let actionHtml;
+    if (equippedSlotIndex === selectedSlotIdx) {
+      actionHtml = `<button type="button" class="unequip-btn" data-detail-action="unequip">この枠から外す</button>`;
+    } else if (equippedSlotIndex !== -1) {
+      actionHtml = `<button type="button" class="unequip-btn" disabled>装備中（枠${equippedSlotIndex + 1}）</button>`;
+    } else {
+      actionHtml = `<button type="button" class="equip-btn" data-detail-action="equip">スロット${selectedSlotIdx + 1}に装備</button>`;
+    }
+
+    dom.deckGemDetail.innerHTML = `
+      <div class="deck-detail-head">
+        <span class="gem-item-icon">${gem.icon}</span>
+        <div class="deck-detail-title">
+          <span class="gem-item-name">${gem.name} Lv${level}</span>
+          <span class="gem-item-power">${gemTypeLabel(gem)}（${reqText}）</span>
+        </div>
+      </div>
+      <div class="gem-item-desc">${gem.description}</div>
+      <div class="deck-detail-exp">${expText}</div>
+      <div class="deck-detail-actions">${actionHtml}</div>
+    `;
+
+    const actionBtn = dom.deckGemDetail.querySelector("[data-detail-action]");
+    actionBtn?.addEventListener("click", () => {
+      if (actionBtn.dataset.detailAction === "equip") {
+        callbacks.onEquipGem(selectedSlotIdx, gem.id);
+        selectedSlotIdx = findNextEmptySlot(selectedSlotIdx + 1);
+      } else {
+        callbacks.onUnequipSlot(selectedSlotIdx);
+      }
+      renderDeckScreen();
+    });
+  }
+
+  function renderDeckScreen() {
+    dom.deckSlotsGrid.innerHTML = "";
     state.slots.forEach((gem, idx) => {
       const card = buildSlotElement(gem, idx, {
         isSelected: idx === selectedSlotIdx,
@@ -385,85 +458,78 @@ export function createUI(state, callbacks) {
           } else {
             selectedSlotIdx = idx;
           }
-          renderDeckModal();
+          renderDeckScreen();
         }
       });
-      dom.modalSlotsGrid.appendChild(card);
+      dom.deckSlotsGrid.appendChild(card);
     });
 
     const currentGem = state.slots[selectedSlotIdx];
-    dom.selectedSlotInfo.textContent = currentGem
+    dom.deckSelectedSlotInfo.textContent = currentGem
       ? `スロット ${selectedSlotIdx + 1}（${currentGem.name}）を選択中`
       : `スロット ${selectedSlotIdx + 1}（空き枠）を選択中`;
 
-    dom.gemInventoryList.innerHTML = "";
+    dom.deckGemGrid.innerHTML = "";
     state.ownedGemIds.forEach((gemId) => {
       const gem = state.gemMap.get(gemId);
       if (!gem) return;
 
       const equippedSlotIndex = state.slots.findIndex((s) => s && s.id === gem.id);
-      const isAlreadyEquipped = equippedSlotIndex !== -1;
+      const isEquipped = equippedSlotIndex !== -1;
+      const level = getGemLevel(gem.id);
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `gem-item-btn ${isAlreadyEquipped ? "equipped-disabled" : ""}`;
-      btn.disabled = isAlreadyEquipped;
-
-      const reqText = Object.entries(gem.requirements)
-        .map(([attr, cnt]) => `${state.config.attributes[attr].label}${cnt}`)
-        .join("＋");
-
-      const typeLabel =
-        gem.type === "heal"
-          ? `回復 ${gem.basePower}`
-          : gem.type === "shield"
-          ? `被ダメ${Math.round((gem.reduction ?? 0.5) * 100)}%軽減`
-          : gem.type === "aoe"
-          ? `全体 ${gem.basePower}`
-          : gem.type === "aoe_heal"
-          ? `全体${gem.basePower}/癒${gem.healPower ?? 150}`
-          : gem.type === "delay"
-          ? `遅延 ${gem.delayTurns ?? 1}T`
-          : `威力 ${gem.basePower}`;
-
-      const equippedBadge = isAlreadyEquipped
-        ? `<span class="gem-equipped-tag">装備中 (枠${equippedSlotIndex + 1})</span>`
-        : "";
-
-      btn.innerHTML = `
-        <span class="gem-item-icon">${gem.icon}</span>
-        <div class="gem-item-body">
-          <div class="gem-item-top">
-            <span class="gem-item-name">${gem.name}${getGemLevel(gem.id) > 1 ? ` Lv${getGemLevel(gem.id)}` : ""}（${reqText}）${equippedBadge}</span>
-            <span class="gem-item-power">${typeLabel}</span>
-          </div>
-          <div class="gem-item-desc">${gem.description}</div>
-        </div>
-      `;
-
-      if (!isAlreadyEquipped) {
-        btn.addEventListener("click", () => {
-          callbacks.onEquipGem(selectedSlotIdx, gem.id);
-          selectedSlotIdx = findNextEmptySlot(selectedSlotIdx + 1);
-          renderDeckModal();
-        });
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className =
+        `gem-grid-card` +
+        (gem.attributes.length === 1 ? ` attr-${gem.attributes[0]}` : "") +
+        (isEquipped ? " is-equipped" : "") +
+        (gem.id === selectedGemId ? " is-selected" : "");
+      if (gem.attributes.length === 2) {
+        card.style.borderImage = `linear-gradient(135deg, var(--${gem.attributes[0]}), var(--${gem.attributes[1]})) 1`;
+      } else if (gem.attributes.length === 1) {
+        card.style.borderColor = `var(--${gem.attributes[0]})`;
       }
 
-      dom.gemInventoryList.appendChild(btn);
+      const reqPills = Object.entries(gem.requirements)
+        .map(
+          ([attr, cnt]) =>
+            `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${state.config.attributes[attr].label}${cnt}</span>`
+        )
+        .join("");
+      const equippedTag = isEquipped
+        ? `<span class="gem-grid-equipped">枠${equippedSlotIndex + 1}</span>`
+        : "";
+
+      card.innerHTML = `
+        <span class="gem-grid-icon">${gem.icon}</span>
+        <span class="gem-grid-name">${gem.name}${level > 1 ? ` <span class="gem-level-badge">Lv${level}</span>` : ""}</span>
+        <span class="slot-req-container">${reqPills}</span>
+        ${equippedTag}
+      `;
+
+      card.addEventListener("click", () => {
+        selectedGemId = gem.id;
+        renderDeckScreen();
+      });
+
+      dom.deckGemGrid.appendChild(card);
     });
+
+    renderGemDetail();
   }
 
   function openDeckModal(initialSlot = 0) {
-    if (!dom.deckModal) return;
+    if (!dom.deckScreen) return;
     selectedSlotIdx = initialSlot;
-    renderDeckModal();
-    dom.deckModal.style.zIndex = "120";
-    dom.deckModal.classList.remove("hidden");
+    selectedGemId = state.slots[initialSlot]?.id ?? null;
+    renderDeckScreen();
+    dom.deckScreen.classList.remove("hidden");
   }
 
   function closeDeckModal() {
-    if (!dom.deckModal) return;
-    dom.deckModal.classList.add("hidden");
+    if (!dom.deckScreen) return;
+    dom.deckScreen.classList.add("hidden");
     renderSpellSlots();
     callbacks.onDeckSaved?.();
     updateStartProgress();
@@ -478,6 +544,7 @@ export function createUI(state, callbacks) {
     droppedGem,
     isNewGem,
     dropLevel = 0,
+    dropExpGained = 0,
     playerLevelUp = 0,
     isFinalStage
   }) {
@@ -514,7 +581,9 @@ export function createUI(state, callbacks) {
           ? "（NEW!）"
           : dropLevel > 0
             ? `（Lv${dropLevel}にアップ！）`
-            : "";
+            : dropExpGained > 0
+              ? `（経験値+${dropExpGained}）`
+              : "";
         dom.rewardGemName.textContent = `${droppedGem.name}${rewardSuffix}`;
       }
       if (dom.rewardGemDesc) dom.rewardGemDesc.textContent = droppedGem.description;
@@ -561,7 +630,7 @@ export function createUI(state, callbacks) {
   dom.clearAllSlotsBtn?.addEventListener("click", () => {
     callbacks.onClearAllSlots?.();
     selectedSlotIdx = 0;
-    renderDeckModal();
+    renderDeckScreen();
   });
 
   dom.clearOpenDeckBtn?.addEventListener("click", () => {

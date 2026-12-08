@@ -376,3 +376,118 @@
   background: #22c55e;
   color: #052e16;
 }
+
+/* ===== 護符編成画面 ===== */
+.deck-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bg-dark);
+  overflow-y: auto;
+}
+
+.deck-screen-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 14px 32px;
+}
+
+.deck-gem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gem-grid-card {
+  position: relative;
+  min-height: 86px;
+  border-radius: 8px;
+  background: #131722;
+  border: 2px solid #2d3548;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 3px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.gem-grid-card.is-selected {
+  outline: 2px solid #facc15;
+  outline-offset: 1px;
+  background: #1e2638;
+}
+
+.gem-grid-card.is-equipped {
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+.gem-grid-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.gem-grid-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.gem-grid-equipped {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #facc15;
+}
+
+.deck-gem-detail {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  min-height: 74px;
+}
+
+.deck-detail-empty {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 10px 0;
+}
+
+.deck-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.deck-detail-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deck-detail-exp {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.deck-detail-actions {
+  margin-top: 8px;
+}
+
+.equip-btn {
+  background: #2563eb;
+  color: #eff6ff;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}

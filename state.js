@@ -72,6 +72,7 @@ export const state = {
   stageGold: 0,
   totalExp: 0,
   gemLevels: {},
+  gemExp: {},
   cols: 6,
   rows: 5,
   moveTimeSec: 6.0,
@@ -124,7 +125,7 @@ export function saveGameProgress() {
       ownedGemIds: [...state.ownedGemIds],
       equippedGemIds: state.slots.map((g) => (g ? g.id : null)),
       totalExp: state.totalExp,
-      gemLevels: { ...state.gemLevels }
+      gemExp: { ...state.gemExp }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
   } catch (err) {
@@ -177,9 +178,35 @@ export function getPlayerLevel(exp = state.totalExp) {
   return 1 + thresholds.filter((t) => exp >= t).length;
 }
 
-// 魔石レベル：所持した時点をLv1とし、重複ドロップで上がる（効果は後付け予定）
+// 魔石レベル：重複ドロップで経験値が貯まり、しきい値でレベルアップする
+export function getGemExp(gemId) {
+  return state.gemExp?.[gemId] ?? 0;
+}
+
+export function getGemLevelThresholds() {
+  return (
+    state.config?.gemLevelThresholds ?? [200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500]
+  );
+}
+
 export function getGemLevel(gemId) {
-  return state.gemLevels?.[gemId] ?? 1;
+  const exp = getGemExp(gemId);
+  return 1 + getGemLevelThresholds().filter((t) => exp >= t).length;
+}
+
+// プレイヤーレベルのメリット（A案）：最大HP +100/Lv、魔石ダメージ ×1.05/Lv（いずれもLv1基準）
+export function getPlayerMaxHp() {
+  const base = state.config?.player?.maxHp ?? 1000;
+  return base + 100 * (getPlayerLevel() - 1);
+}
+
+export function getPlayerDamageMultiplier() {
+  return Math.pow(1.05, getPlayerLevel() - 1);
+}
+
+// 魔石レベルのメリット（①案）：ダメージ・回復量 +5%/Lv（Lv1基準）
+export function getGemPowerMultiplier(gemId) {
+  return 1 + 0.05 * (getGemLevel(gemId) - 1);
 }
 
 export function getEnemyGrowthMultiplier() {

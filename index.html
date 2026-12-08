@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Puzzle Duzzle</title>
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <!-- スタート画面 -->
@@ -104,30 +104,32 @@
     </div>
   </div>
 
-  <!-- 護符編成モーダル -->
-  <div id="deck-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-modal-title">
-    <div class="modal-panel">
+  <!-- 護符編成画面 -->
+  <div id="deck-screen" class="deck-screen hidden">
+    <div class="deck-screen-inner">
       <div class="modal-header">
-        <h2 id="deck-modal-title" class="modal-title">護符の魔石編成</h2>
+        <h2 class="modal-title">護符の魔石編成</h2>
         <div class="modal-header-actions">
           <button id="close-deck-btn" type="button" class="modal-close-btn">完了</button>
         </div>
       </div>
 
       <p class="modal-hint">
-        装備中の枠をタップで解除 ／ 空き枠を選んで下の魔石をタップで装着
+        装備中の枠をタップで解除 ／ 下の魔石をタップで詳細、ボタンで装備
       </p>
 
       <div class="modal-slots-wrapper">
-        <div id="modal-slots-grid" class="spell-slots-grid"></div>
+        <div id="deck-slots-grid" class="spell-slots-grid"></div>
         <div class="modal-slot-actions">
-          <span id="selected-slot-info" class="selected-slot-info">スロット 1（空き枠）を選択中</span>
+          <span id="deck-selected-slot-info" class="selected-slot-info">スロット 1（空き枠）を選択中</span>
           <button id="clear-all-slots-btn" type="button" class="unequip-btn">すべて外す</button>
         </div>
       </div>
 
-      <div class="gem-inventory-header">所持している魔石（タップで装着）</div>
-      <div id="gem-inventory-list" class="gem-inventory-list"></div>
+      <div id="deck-gem-detail" class="deck-gem-detail"></div>
+
+      <div class="gem-inventory-header">所持している魔石（タップで詳細）</div>
+      <div id="deck-gem-grid" class="deck-gem-grid"></div>
     </div>
   </div>
 
@@ -156,6 +158,6 @@
     </div>
   </div>
 
-  <script type="module" src="script.js?v=14"></script>
+  <script type="module" src="script.js?v=15"></script>
 </body>
 </html>

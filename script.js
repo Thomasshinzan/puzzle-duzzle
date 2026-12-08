@@ -12,10 +12,14 @@ import {
   getAffinityMultiplier,
   getEnemyGrowthMultiplier,
   getEffectiveEnemyAttack,
-  getPlayerLevel
-} from "./state.js?v=14";
-import { createUI } from "./ui.js?v=14";
-import { createBoardController } from "./board.js?v=14";
+  getPlayerLevel,
+  getGemLevel,
+  getPlayerMaxHp,
+  getPlayerDamageMultiplier,
+  getGemPowerMultiplier
+} from "./state.js?v=15";
+import { createUI } from "./ui.js?v=15";
+import { createBoardController } from "./board.js?v=15";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -83,10 +87,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=14"),
-    loadJsonSafe("./monsters.json?v=14"),
-    loadJsonSafe("./gems.json?v=14"),
-    loadJsonSafe("./stages.json?v=14", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=15"),
+    loadJsonSafe("./monsters.json?v=15"),
+    loadJsonSafe("./gems.json?v=15"),
+    loadJsonSafe("./stages.json?v=15", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -144,19 +148,37 @@ async function init() {
     state.slots = buildNormalizedSlots(savedEquipped);
     state.dungeonProgress = saved.dungeonProgress || {};
     state.totalExp = saved.totalExp ?? 0;
-    state.gemLevels = saved.gemLevels ?? {};
+    // 魔石の経験値：新形式（gemExp）があればそれを使い、旧形式（gemLevels）しかなければ換算する
+    if (saved.gemExp) {
+      state.gemExp = saved.gemExp;
+    } else if (saved.gemLevels) {
+      const thresholds = data.gemLevelThresholds ?? [
+        200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500
+      ];
+      state.gemExp = {};
+      Object.entries(saved.gemLevels).forEach(([id, lv]) => {
+        state.gemExp[id] =
+          lv <= 1 ? 0 : (thresholds[Math.min(lv - 2, thresholds.length - 1)] ?? 0);
+      });
+    } else {
+      state.gemExp = {};
+    }
   } else {
     applyInitialLoadout();
     state.dungeonProgress = {};
     state.totalExp = 0;
-    state.gemLevels = {};
+    state.gemExp = {};
     saveGameProgress();
   }
 
-  // 所持魔石のレベル初期値をそろえる（未登録はLv1）
+  // 所持魔石の経験値の初期値をそろえる（未登録は0）
   state.ownedGemIds.forEach((id) => {
-    if (!(id in state.gemLevels)) state.gemLevels[id] = 1;
+    if (!(id in state.gemExp)) state.gemExp[id] = 0;
   });
+
+  // プレイヤーレベルに応じた最大HPを反映
+  state.playerMaxHp = getPlayerMaxHp();
+  state.playerHp = state.playerMaxHp;
 
   boardCtrl.bindBoardEvents();
   ui.showStartScreen();
@@ -180,10 +202,12 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   clearSavedProgress();
   applyInitialLoadout();
   state.totalExp = 0;
-  state.gemLevels = {};
+  state.gemExp = {};
   state.ownedGemIds.forEach((id) => {
-    state.gemLevels[id] = 1;
+    state.gemExp[id] = 0;
   });
+  state.playerMaxHp = getPlayerMaxHp();
+  state.playerHp = state.playerMaxHp;
   state.dungeonIndex = 0;
   state.dungeonProgress = {};
   state.stageIndex = 0;
@@ -360,7 +384,12 @@ function applyAoeDamage(gem, tileScale, comboMultiplier) {
     }
     const affinityMult = getAffinityMultiplier(gem.attributes, enemy.attribute);
     const rawPower = Math.round(
-      gem.basePower * tileScale * comboMultiplier * affinityMult
+      gem.basePower *
+        tileScale *
+        comboMultiplier *
+        affinityMult *
+        getPlayerDamageMultiplier() *
+        getGemPowerMultiplier(gem.id)
     );
     const damage = Math.max(1, rawPower - enemy.defense);
     enemy.hp = Math.max(0, enemy.hp - damage);
@@ -439,7 +468,12 @@ async function executeAmuletSequence(totalCombo) {
         }
         const affinityMult = getAffinityMultiplier(gem.attributes, targetEnemy.attribute);
         const rawPower = Math.round(
-          gem.basePower * tileScale * comboMultiplier * affinityMult
+          gem.basePower *
+            tileScale *
+            comboMultiplier *
+            affinityMult *
+            getPlayerDamageMultiplier() *
+            getGemPowerMultiplier(gem.id)
         );
         const damage = Math.max(1, rawPower - targetEnemy.defense);
         targetEnemy.hp = Math.max(0, targetEnemy.hp - damage);
@@ -465,11 +499,15 @@ async function executeAmuletSequence(totalCombo) {
     } else if (gem.type === "aoe_heal") {
       const { hitCount, blockedCount } = applyAoeDamage(gem, tileScale, comboMultiplier);
       const blockedTag = blockedCount > 0 ? `（${blockedCount}体は属性無効で効かない！）` : "";
-      const rawHeal = Math.round((gem.healPower ?? 150) * tileScale * comboMultiplier);
+      const rawHeal = Math.round(
+        (gem.healPower ?? 150) * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
+      );
       state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
       ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！${blockedTag}`);
     } else if (gem.type === "heal") {
-      const rawHeal = Math.round(gem.basePower * tileScale * comboMultiplier);
+      const rawHeal = Math.round(
+        gem.basePower * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
+      );
       state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
       ui.setLog(`[${i + 1}] ${gem.name}発動！(計${consumedTotal}個消費) HP ${rawHeal}回復！`);
     } else if (gem.type === "shield") {
@@ -513,16 +551,17 @@ async function executeAmuletSequence(totalCombo) {
     }
 
     // ドロップ報酬：ダンジョン1は固定報酬、ダンジョン2以降は多色魔石からランダム
-    // すでに持っている魔石が出たら、その魔石のレベルが上がる
+    // すでに持っている魔石が出たら、その魔石の経験値になり、貯まるとレベルアップする
     let droppedGem = null;
     let isNewGem = false;
     let dropLevel = 0;
+    let dropExpGained = 0;
     if (state.dungeonIndex === 0) {
       const rewardId = stage.rewardGemId;
       droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
       if (droppedGem && !state.ownedGemIds.includes(rewardId)) {
         state.ownedGemIds.push(rewardId);
-        state.gemLevels[rewardId] = 1;
+        state.gemExp[rewardId] = 0;
         isNewGem = true;
       }
     } else {
@@ -533,11 +572,14 @@ async function executeAmuletSequence(totalCombo) {
         const dropId = dropPool[Math.floor(Math.random() * dropPool.length)];
         droppedGem = state.gemMap.get(dropId);
         if (state.ownedGemIds.includes(dropId)) {
-          state.gemLevels[dropId] = (state.gemLevels[dropId] ?? 1) + 1;
-          dropLevel = state.gemLevels[dropId];
+          const prevGemLevel = getGemLevel(dropId);
+          dropExpGained = state.config?.duplicateGemExp ?? 100;
+          state.gemExp[dropId] = (state.gemExp[dropId] ?? 0) + dropExpGained;
+          const newGemLevel = getGemLevel(dropId);
+          dropLevel = newGemLevel > prevGemLevel ? newGemLevel : 0;
         } else {
           state.ownedGemIds.push(dropId);
-          state.gemLevels[dropId] = 1;
+          state.gemExp[dropId] = 0;
           isNewGem = true;
         }
       }
@@ -548,6 +590,14 @@ async function executeAmuletSequence(totalCombo) {
     state.totalExp += state.stageExp;
     const nowLevel = getPlayerLevel(state.totalExp);
     const playerLevelUp = nowLevel > prevLevel ? nowLevel : 0;
+    if (playerLevelUp > 0) {
+      // レベルアップで最大HPが増えた分、現在HPも増える
+      state.playerMaxHp = getPlayerMaxHp();
+      state.playerHp = Math.min(
+        state.playerMaxHp,
+        state.playerHp + 100 * (nowLevel - prevLevel)
+      );
+    }
 
     const isFinalStage = state.stageIndex >= state.stages.length - 1;
     const prevProg = getDungeonProgress(dungeon.id);
@@ -572,6 +622,7 @@ async function executeAmuletSequence(totalCombo) {
       droppedGem,
       isNewGem,
       dropLevel,
+      dropExpGained,
       playerLevelUp,
       isFinalStage
     });
@@ -580,7 +631,9 @@ async function executeAmuletSequence(totalCombo) {
       const rewardMsg = droppedGem
         ? dropLevel > 0
           ? `【${droppedGem.name}】のレベルが${dropLevel}に上がった！`
-          : `【${droppedGem.name}】を獲得！`
+          : dropExpGained > 0
+            ? `【${droppedGem.name}】の経験値+${dropExpGained}`
+            : `【${droppedGem.name}】を獲得！`
         : "";
       ui.setLog(`${stage.name} クリア！ ${rewardMsg}`);
       if (!isFinalStage) {

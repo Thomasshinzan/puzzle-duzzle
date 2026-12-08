@@ -75,5 +75,17 @@
     "gem_water",
     "gem_dark",
     "gem_nature_heal"
-  ]
+  ],
+  "gemLevelThresholds": [
+    200,
+    500,
+    900,
+    1400,
+    2000,
+    2800,
+    3800,
+    5000,
+    6500
+  ],
+  "duplicateGemExp": 100
 }
