@@ -17,9 +17,9 @@ import {
   getPlayerMaxHp,
   getPlayerDamageMultiplier,
   getGemPowerMultiplier
-} from "./state.js?v=15";
-import { createUI } from "./ui.js?v=15";
-import { createBoardController } from "./board.js?v=15";
+} from "./state.js?v=16";
+import { createUI } from "./ui.js?v=16";
+import { createBoardController } from "./board.js?v=16";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -87,10 +87,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=15"),
-    loadJsonSafe("./monsters.json?v=15"),
-    loadJsonSafe("./gems.json?v=15"),
-    loadJsonSafe("./stages.json?v=15", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=16"),
+    loadJsonSafe("./monsters.json?v=16"),
+    loadJsonSafe("./gems.json?v=16"),
+    loadJsonSafe("./stages.json?v=16", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -354,11 +354,23 @@ async function resolveTurn() {
         }
       });
       await advanceEnemyTurns();
+      board.renderBoard();
       if (state.defeated) {
         state.defeated = false;
         state.playerHp = state.playerMaxHp;
         state.damageReduction = 0;
         ui.showStartScreen();
+      } else {
+        // 属性無効の残りターンはバトルログに出す（敵カードには出さない）
+        const activeNullify = state.enemies.filter((e) => e.hp > 0 && e.nullifyBuff);
+        if (activeNullify.length > 0) {
+          const parts = activeNullify.map((e) => {
+            const label =
+              state.config?.attributes?.[e.nullifyBuff.attr]?.label ?? e.nullifyBuff.attr;
+            return `${label}無効 あと${e.nullifyBuff.turnsLeft}T`;
+          });
+          ui.setLog(`【属性無効中】${parts.join(" ／ ")}`);
+        }
       }
     }
   } catch (err) {

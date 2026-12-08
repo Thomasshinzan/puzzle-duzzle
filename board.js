@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=15";
+import { state, wait } from "./state.js?v=16";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -55,6 +55,12 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
   function renderBoard({ falling = false } = {}) {
     const activeUids = new Set();
+    // 属性無効がかかっている属性のタイルはグレーアウトする
+    const nullifiedAttrs = new Set(
+      state.enemies
+        .filter((e) => e.hp > 0 && e.nullifyBuff)
+        .map((e) => e.nullifyBuff.attr)
+    );
 
     state.board.forEach((tileObj, idx) => {
       if (!tileObj) return;
@@ -66,6 +72,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
       el.classList.toggle("falling", falling);
       el.classList.toggle("dragging", state.draggingIndex === idx);
+      el.classList.toggle("nullified", nullifiedAttrs.has(tileObj.attr));
 
       if (state.draggingIndex === idx) {
         el.style.transform = `translate3d(${state.dragOffset.x}px, ${state.dragOffset.y}px, 0)`;
