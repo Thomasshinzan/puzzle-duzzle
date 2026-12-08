@@ -129,6 +129,69 @@
           "rewardGemId": "gem_dragon_nova"
         }
       ]
+    },
+    {
+      "id": "dungeon_dark_tower",
+      "name": "ダンジョン3：暗黒魔導の塔",
+      "badge": "ADVANCED",
+      "description": "毒タイルと魔石封印を使う魔道士たちが待ち受ける塔。Lv4以上推奨。",
+      "stages": [
+        {
+          "id": "dt_1",
+          "name": "STAGE 1：塔門の番人",
+          "description": "塔の番人たち。ピクシーは左端の魔石を封印する！",
+          "encounters": [
+            [
+              "slime_water",
+              "pixie"
+            ]
+          ]
+        },
+        {
+          "id": "dt_2",
+          "name": "STAGE 2：妖精と魔道士",
+          "description": "暗黒魔道士は闇タイルを毒タイルに変える。毒タイルは消すとダメージを受ける！",
+          "encounters": [
+            [
+              "pixie",
+              "dark_mage"
+            ]
+          ]
+        },
+        {
+          "id": "dt_3",
+          "name": "STAGE 3：毒の回廊",
+          "description": "毒に囲まれる前に魔道士を倒せ！",
+          "encounters": [
+            [
+              "dark_mage",
+              "goblin_nature"
+            ]
+          ]
+        },
+        {
+          "id": "dt_4",
+          "name": "STAGE 4：影と毒の挟撃",
+          "description": "シャドウナイトの無効と魔道士の毒、両方への備えが要る。",
+          "encounters": [
+            [
+              "shadow_knight",
+              "dark_mage"
+            ]
+          ]
+        },
+        {
+          "id": "dt_5",
+          "name": "STAGE 5：暗黒大魔道士",
+          "description": "塔の主、暗黒大魔道士。ピクシーの封印にも注意！",
+          "encounters": [
+            [
+              "dark_mage_boss",
+              "pixie"
+            ]
+          ]
+        }
+      ]
     }
   ]
 }

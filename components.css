@@ -287,6 +287,19 @@
   opacity: 0.35;
 }
 
+.spell-slot.sealed {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.spell-slot.sealed::after {
+  content: "🔒";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.8rem;
+}
+
 .tile-inner {
   width: 100%;
   height: 100%;

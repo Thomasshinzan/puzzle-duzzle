@@ -209,6 +209,13 @@ export function getGemPowerMultiplier(gemId) {
   return 1 + 0.05 * (getGemLevel(gemId) - 1);
 }
 
+// 魔石封印：封印スキル持ちの敵が生きている間、左端の装備中スロットが使用不可になる
+export function getSealedSlotIndex() {
+  const sealActive = state.enemies.some((e) => e.hp > 0 && e.sealActive);
+  if (!sealActive) return -1;
+  return state.slots.findIndex((s) => s !== null);
+}
+
 export function getEnemyGrowthMultiplier() {
   const rate = state.enemyGrowthRatePerTurn ?? 0.08;
   const max = state.enemyGrowthMaxMultiplier ?? 2.5;

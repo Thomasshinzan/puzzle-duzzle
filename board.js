@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=17";
+import { state, wait } from "./state.js?v=18";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -37,6 +37,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     let el = state.tileEls.get(tileObj.uid);
     if (!el) {
       const isJunk = tileObj.attr === "junk";
+      const isPoison = tileObj.attr === "poison";
       const attrInfo = state.config.attributes[tileObj.attr];
       el = document.createElement("div");
       el.className = "tile";
@@ -44,7 +45,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
       const inner = document.createElement("div");
       inner.className = `tile-inner attr-${tileObj.attr}`;
-      inner.textContent = isJunk ? "✖" : attrInfo.symbol;
+      inner.textContent = isJunk ? "✖" : isPoison ? "☠" : attrInfo.symbol;
       el.appendChild(inner);
 
       puzzleBoardEl.appendChild(el);
@@ -259,7 +260,10 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
       matched.forEach((idx) => {
         const tileObj = state.board[idx];
-        state.manaPool[tileObj.attr]++;
+        // 毒タイルはマナにならない（お邪魔タイルはそもそもマッチしない）
+        if (tileObj.attr in state.manaPool) {
+          state.manaPool[tileObj.attr]++;
+        }
         const el = state.tileEls.get(tileObj.uid);
         if (el) el.classList.add("matched");
       });
@@ -286,6 +290,10 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
       ui.renderManaPool();
       await wait(260);
 
+      const poisonCount = [...matched].filter(
+        (idx) => state.board[idx]?.attr === "poison"
+      ).length;
+
       [...matched, ...swept].forEach((idx) => {
         const tileObj = state.board[idx];
         const el = state.tileEls.get(tileObj.uid);
@@ -293,6 +301,25 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         state.tileEls.delete(tileObj.uid);
         state.board[idx] = null;
       });
+
+      // 毒タイルを消すとプレイヤーがダメージを受ける（マナにはならない）
+      if (poisonCount > 0) {
+        const poisonDamage = poisonCount * (state.config?.poisonDamagePerTile ?? 50);
+        state.playerHp = Math.max(0, state.playerHp - poisonDamage);
+        ui.setLog(
+          `毒タイルを${poisonCount}個消してしまった！ ${poisonDamage}の毒ダメージ！`
+        );
+        ui.renderPlayerHp();
+        if (state.playerHp <= 0) {
+          if (state.dungeonIndex === 0) {
+            // ダンジョン1（チュートリアル）のみ、その場で全回復して戦闘継続
+            state.playerHp = state.playerMaxHp;
+            ui.renderPlayerHp();
+          } else {
+            state.defeated = true;
+          }
+        }
+      }
 
       const newTilesStartPos = [];
 
@@ -356,6 +383,27 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     return targets.length;
   }
 
+  // 敵スキル用：指定属性のタイルを最大count個まで毒タイルに変える
+  function convertTilesToPoison(attr, count = 5) {
+    const targets = [];
+    state.board.forEach((tileObj, idx) => {
+      if (tileObj && tileObj.attr === attr && targets.length < count) {
+        targets.push(idx);
+      }
+    });
+
+    targets.forEach((idx) => {
+      const tileObj = state.board[idx];
+      tileObj.attr = "poison";
+      const el = state.tileEls.get(tileObj.uid);
+      if (el) el.remove();
+      state.tileEls.delete(tileObj.uid);
+    });
+
+    if (targets.length > 0) renderBoard();
+    return targets.length;
+  }
+
   return {
     createInitialBoard,
     renderBoard,
@@ -364,6 +412,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     startMoveTimer,
     stopMoveTimer,
     commitTurnAction,
-    convertTilesToJunk
+    convertTilesToJunk,
+    convertTilesToPoison
   };
 }

@@ -4,8 +4,9 @@ import {
   getPlayerLevel,
   getGemLevel,
   getGemExp,
-  getGemLevelThresholds
-} from "./state.js?v=17";
+  getGemLevelThresholds,
+  getSealedSlotIndex
+} from "./state.js?v=18";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -298,9 +299,10 @@ export function createUI(state, callbacks) {
 
   function renderSpellSlots(slotStates = []) {
     dom.spellSlots.innerHTML = "";
+    const sealedIdx = getSealedSlotIndex();
     state.slots.forEach((gem, idx) => {
       const card = buildSlotElement(gem, idx, {
-        status: slotStates[idx] || ""
+        status: slotStates[idx] || (idx === sealedIdx ? "sealed" : "")
       });
       dom.spellSlots.appendChild(card);
     });

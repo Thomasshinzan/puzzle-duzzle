@@ -16,10 +16,11 @@ import {
   getGemLevel,
   getPlayerMaxHp,
   getPlayerDamageMultiplier,
-  getGemPowerMultiplier
-} from "./state.js?v=17";
-import { createUI } from "./ui.js?v=17";
-import { createBoardController } from "./board.js?v=17";
+  getGemPowerMultiplier,
+  getSealedSlotIndex
+} from "./state.js?v=18";
+import { createUI } from "./ui.js?v=18";
+import { createBoardController } from "./board.js?v=18";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -87,10 +88,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=17"),
-    loadJsonSafe("./monsters.json?v=17"),
-    loadJsonSafe("./gems.json?v=17"),
-    loadJsonSafe("./stages.json?v=17", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=18"),
+    loadJsonSafe("./monsters.json?v=18"),
+    loadJsonSafe("./gems.json?v=18"),
+    loadJsonSafe("./stages.json?v=18", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -275,18 +276,23 @@ function spawnEncounter(encounterEntry) {
     .map((id) => state.monsterMap.get(id))
     .filter(Boolean)
     .map((base) => {
-      // ダンジョン別HP倍率（ダンジョン2以降のモンスターを硬くする）
+      // ダンジョン別倍率（ダンジョン2以降のモンスターを強化する）
       const hpScale =
         state.config?.battle?.dungeonHpMultipliers?.[state.dungeonIndex] ?? 1;
+      const atkScale =
+        state.config?.battle?.dungeonAtkMultipliers?.[state.dungeonIndex] ?? 1;
       const scaledMaxHp = Math.round((base.maxHp * hpScale) / 5) * 5;
+      const scaledAttack = Math.round((base.attack * atkScale) / 5) * 5;
       return {
         ...base,
         maxHp: scaledMaxHp,
         hp: scaledMaxHp,
+        attack: scaledAttack,
         currentTurn: base.initialTurn ?? base.turnInterval,
         rewardClaimed: false,
         actCount: 0,
-        nullifyBuff: null
+        nullifyBuff: null,
+        sealActive: false
       };
     });
   state.targetEnemyIndex = 0;
@@ -327,7 +333,17 @@ async function resolveTurn() {
   try {
     const totalCombo = await boardCtrl.resolveMatchesAndCascade();
 
-    if (totalCombo > 0) {
+    let defeatHandled = false;
+    if (state.defeated) {
+      // 毒ダメージでHPが0になった場合の敗北処理（このターンはここで終わる）
+      ui.setLog("HPが0になった…敗北した！");
+      await wait(1000);
+      state.defeated = false;
+      state.playerHp = state.playerMaxHp;
+      state.damageReduction = 0;
+      ui.showStartScreen();
+      defeatHandled = true;
+    } else if (totalCombo > 0) {
       waitForClearModal = await executeAmuletSequence(totalCombo);
     } else {
       ui.setLog("コンボなし。敵のターンが進んだ！");
@@ -339,7 +355,7 @@ async function resolveTurn() {
     ui.renderManaPool();
     ui.renderSpellSlots();
 
-    if (!waitForClearModal && !areAllEnemiesDefeated()) {
+    if (!waitForClearModal && !defeatHandled && !areAllEnemiesDefeated()) {
       // 属性無効バフの残りターンを進める（プレイヤーの攻撃後に1ターン分）
       state.enemies.forEach((enemy) => {
         if (enemy.hp > 0 && enemy.nullifyBuff) {
@@ -434,6 +450,17 @@ async function executeAmuletSequence(totalCombo) {
     const gem = state.slots[i];
     if (!gem) continue;
     if (areAllEnemiesDefeated()) break;
+
+    // 魔石封印：左端の装備中スロットは発動できない（マナも消費しない）
+    if (i === getSealedSlotIndex()) {
+      slotStates[i] = "sealed";
+      ui.renderSpellSlots(slotStates);
+      ui.setLog(`スロット${i + 1}【${gem.name}】は封印されていて発動できない！`);
+      await wait(420);
+      slotStates[i] = "";
+      ui.renderSpellSlots(slotStates);
+      continue;
+    }
 
     const reqEntries = Object.entries(gem.requirements);
     const canActivate = reqEntries.every(
@@ -707,6 +734,37 @@ async function advanceEnemyTurns() {
           await wait(550);
           continue;
         }
+      }
+
+      // 毒スキル：初回の行動から通常攻撃と交互に発動（対象タイルが無い時は通常攻撃）
+      const poisonSkill = (enemy.skills || []).find((s) => s.type === "poison");
+      if (poisonSkill && enemy.actCount % 2 === 1) {
+        const converted = boardCtrl.convertTilesToPoison(
+          poisonSkill.attr,
+          poisonSkill.count ?? 5
+        );
+        if (converted > 0) {
+          const attrLabel =
+            state.config?.attributes?.[poisonSkill.attr]?.label ?? poisonSkill.attr;
+          ui.setLog(
+            `${enemy.name}のスキル！ ${attrLabel}のタイル${converted}個が毒タイルに変わった！`
+          );
+          ui.renderBattleDialog();
+          await wait(550);
+          continue;
+        }
+      }
+
+      // 封印スキル：左端の魔石を封印する（封印した敵が生きている間持続、未発動の時だけ詠唱）
+      const sealSkill = (enemy.skills || []).find((s) => s.type === "seal");
+      const sealAlreadyActive = state.enemies.some((e) => e.hp > 0 && e.sealActive);
+      if (sealSkill && !sealAlreadyActive) {
+        enemy.sealActive = true;
+        ui.setLog(`${enemy.name}のスキル！ 左端の魔石を封印した！`);
+        ui.renderBattleDialog();
+        ui.renderSpellSlots();
+        await wait(550);
+        continue;
       }
 
       const rawAttack = getEffectiveEnemyAttack(enemy);

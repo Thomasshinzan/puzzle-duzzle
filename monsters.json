@@ -187,7 +187,62 @@
       "gold": 800,
       "dropSpellId": "gem_dragon_nova",
       "skills": []
+    },
+    {
+      "id": "pixie",
+      "name": "ピクシー",
+      "sprite": "🧚",
+      "attribute": "light",
+      "maxHp": 850,
+      "attack": 170,
+      "defense": 10,
+      "turnInterval": 3,
+      "exp": 100,
+      "gold": 90,
+      "skills": [
+        {
+          "type": "seal"
+        }
+      ]
+    },
+    {
+      "id": "dark_mage",
+      "name": "暗黒魔道士",
+      "sprite": "🧙",
+      "attribute": "dark",
+      "maxHp": 1450,
+      "attack": 290,
+      "defense": 25,
+      "turnInterval": 3,
+      "exp": 170,
+      "gold": 160,
+      "skills": [
+        {
+          "type": "poison",
+          "attr": "dark",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "dark_mage_boss",
+      "name": "暗黒大魔道士",
+      "sprite": "🧙",
+      "attribute": "dark",
+      "maxHp": 3300,
+      "attack": 430,
+      "defense": 40,
+      "turnInterval": 3,
+      "exp": 550,
+      "gold": 850,
+      "isBoss": true,
+      "skills": [
+        {
+          "type": "poison",
+          "attr": "dark",
+          "count": 6
+        }
+      ]
     }
   ]
 }
-
