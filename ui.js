@@ -3,7 +3,7 @@ import {
   getEffectiveEnemyAttack,
   getPlayerLevel,
   getGemLevel
-} from "./state.js?v=13";
+} from "./state.js?v=14";
 
 export function createUI(state, callbacks) {
   const dom = {

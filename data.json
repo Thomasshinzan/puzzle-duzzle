@@ -71,9 +71,9 @@
   "initialEquippedGemIds": [
     "gem_nature",
     "gem_fire",
-    "gem_light_heal",
-    null,
-    null,
-    null
+    "gem_light",
+    "gem_water",
+    "gem_dark",
+    "gem_nature_heal"
   ]
 }

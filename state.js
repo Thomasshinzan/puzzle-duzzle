@@ -6,10 +6,10 @@ export const SLOT_COUNT = 6;
 export const DEFAULT_INITIAL_GEMS = [
   "gem_nature",
   "gem_fire",
-  "gem_light_heal",
-  null,
-  null,
-  null
+  "gem_light",
+  "gem_water",
+  "gem_dark",
+  "gem_nature_heal"
 ];
 
 export const DEFAULT_DUNGEONS = [
