@@ -172,22 +172,24 @@
         {
           "id": "dt_4",
           "name": "STAGE 4：影と毒の挟撃",
-          "description": "シャドウナイトの無効と魔道士の毒、両方への備えが要る。",
+          "description": "シャドウナイトの無効と魔道士の毒、ピクシーの封印も加わる。",
           "encounters": [
             [
               "shadow_knight",
-              "dark_mage"
+              "dark_mage",
+              "pixie"
             ]
           ]
         },
         {
           "id": "dt_5",
           "name": "STAGE 5：暗黒大魔道士",
-          "description": "塔の主、暗黒大魔道士。ピクシーの封印にも注意！",
+          "description": "塔の主、暗黒大魔道士。弟子の魔道士とピクシーの封印にも注意！",
           "encounters": [
             [
               "dark_mage_boss",
-              "pixie"
+              "pixie",
+              "dark_mage"
             ]
           ]
         }
