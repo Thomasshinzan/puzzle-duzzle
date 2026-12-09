@@ -501,3 +501,25 @@
   filter: brightness(0) saturate(0);
   opacity: 0.8;
 }
+
+/* 図鑑：詳細表示は固定し、魔石の一覧だけがスクロールする */
+.zukan-screen {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.zukan-screen .deck-screen-inner {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.zukan-screen .deck-gem-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
