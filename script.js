@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=20";
-import { createUI } from "./ui.js?v=20";
-import { createBoardController } from "./board.js?v=20";
+} from "./state.js?v=21";
+import { createUI } from "./ui.js?v=21";
+import { createBoardController } from "./board.js?v=21";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -88,10 +88,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=20"),
-    loadJsonSafe("./monsters.json?v=20"),
-    loadJsonSafe("./gems.json?v=20"),
-    loadJsonSafe("./stages.json?v=20", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=21"),
+    loadJsonSafe("./monsters.json?v=21"),
+    loadJsonSafe("./gems.json?v=21"),
+    loadJsonSafe("./stages.json?v=21", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -108,10 +108,21 @@ async function init() {
   monstersData.monsters.forEach((m) => state.monsterMap.set(m.id, m));
   const gemList =
     gemsData.gems ||
-    [...(gemsData.singleColorGems || []), ...(gemsData.multiColorGems || [])];
+    [
+      ...(gemsData.singleColorGems || []),
+      ...(gemsData.multiColorGems || []),
+      ...(gemsData.rareGems || [])
+    ];
   gemList.forEach((g) => state.gemMap.set(g.id, g));
   // 単色魔石は全てスタート時から所有する（Alanの設計）
   state.singleColorGemIds = (gemsData.singleColorGems || [])
+    .map((g) => g.id)
+    .filter((id) => state.gemMap.has(id));
+  state.multiColorGemIds = (gemsData.multiColorGems || [])
+    .map((g) => g.id)
+    .filter((id) => state.gemMap.has(id));
+  // 新魔石（rareGems）はダンジョン3以降でのみドロップする（Alanの指定）
+  state.rareGemIds = (gemsData.rareGems || [])
     .map((g) => g.id)
     .filter((id) => state.gemMap.has(id));
 
@@ -251,6 +262,7 @@ function startStage(stageIdx) {
     state.playerHp = state.playerMaxHp;
   }
   state.damageReduction = 0;
+  state.absorbShield = false;
   state.turnTimerActive = false;
 
   const dungeon = state.dungeons[state.dungeonIndex];
@@ -356,7 +368,7 @@ async function resolveTurn() {
     ui.renderSpellSlots();
 
     if (!waitForClearModal && !defeatHandled && !areAllEnemiesDefeated()) {
-      // 属性無効バフの残りターンを進める（プレイヤーの攻撃後に1ターン分）
+      // 属性無効バフと弱体デバフの残りターンを進める（プレイヤーの攻撃後に1ターン分）
       state.enemies.forEach((enemy) => {
         if (enemy.hp > 0 && enemy.nullifyBuff) {
           enemy.nullifyBuff.turnsLeft -= 1;
@@ -366,6 +378,12 @@ async function resolveTurn() {
               enemy.nullifyBuff.attr;
             enemy.nullifyBuff = null;
             ui.setLog(`${enemy.name}の${label}属性無効が解けた！`);
+          }
+        }
+        if (enemy.hp > 0 && enemy.weakenTurns > 0) {
+          enemy.weakenTurns -= 1;
+          if (enemy.weakenTurns <= 0) {
+            ui.setLog(`${enemy.name}の弱体が解けた！`);
           }
         }
       });
@@ -463,9 +481,24 @@ async function executeAmuletSequence(totalCombo) {
     }
 
     const reqEntries = Object.entries(gem.requirements);
-    const canActivate = reqEntries.every(
-      ([attr, minCount]) => (state.manaPool[attr] || 0) >= minCount
-    );
+    let minRequiredTotal = 0;
+    reqEntries.forEach(([, minCount]) => {
+      minRequiredTotal += minCount;
+    });
+
+    // 形魔石：マナではなく、消したタイルの形で発動する（形のタイルはマナになっていない）
+    const shapeCharged = gem.shape ? !!state.shapeFlags[gem.id] : false;
+    if (gem.shape && !shapeCharged) {
+      slotStates[i] = "fizzled";
+      ui.renderSpellSlots(slotStates);
+      ui.setLog(`スロット${i + 1}【${gem.name}】形がそろわず不発！`);
+      await wait(360);
+      continue;
+    }
+
+    const canActivate =
+      shapeCharged ||
+      reqEntries.every(([attr, minCount]) => (state.manaPool[attr] || 0) >= minCount);
 
     if (!canActivate) {
       slotStates[i] = "fizzled";
@@ -476,13 +509,15 @@ async function executeAmuletSequence(totalCombo) {
     }
 
     let consumedTotal = 0;
-    let minRequiredTotal = 0;
 
-    reqEntries.forEach(([attr, minCount]) => {
-      consumedTotal += state.manaPool[attr];
-      minRequiredTotal += minCount;
-      state.manaPool[attr] = 0;
-    });
+    if (shapeCharged) {
+      consumedTotal = minRequiredTotal;
+    } else {
+      reqEntries.forEach(([attr, minCount]) => {
+        consumedTotal += state.manaPool[attr];
+        state.manaPool[attr] = 0;
+      });
+    }
 
     ui.renderManaPool();
 
@@ -570,6 +605,33 @@ async function executeAmuletSequence(totalCombo) {
         }
       });
       ui.setLog(`[${i + 1}] ${gem.name}発動！敵全体の行動を${delayTurns}ターン遅らせた！`);
+    } else if (gem.type === "weaken") {
+      const targetIdx = getActiveTargetIndex();
+      const targetEnemy = state.enemies[targetIdx];
+      if (targetEnemy) {
+        // 弱体：攻撃力を duration ターン下げる（重ねがけなし、再発動は持続を更新）
+        targetEnemy.weakenRate = gem.weakenRate ?? 0.3;
+        targetEnemy.weakenTurns = gem.duration ?? 3;
+        const pct = Math.round((gem.weakenRate ?? 0.3) * 100);
+        ui.setLog(
+          `[${i + 1}] ${gem.name}発動！${targetEnemy.name}の攻撃力を${gem.duration ?? 3}ターン${pct}%下げた！`
+        );
+      }
+    } else if (gem.type === "convert") {
+      const converted = boardCtrl.convertAllTiles(gem.convertFrom, gem.convertTo);
+      const fromLabel =
+        state.config?.attributes?.[gem.convertFrom]?.label ?? gem.convertFrom;
+      const toLabel =
+        state.config?.attributes?.[gem.convertTo]?.label ?? gem.convertTo;
+      ui.setLog(
+        converted > 0
+          ? `[${i + 1}] ${gem.name}発動！${fromLabel}タイル${converted}個が${toLabel}タイルに変わった！`
+          : `[${i + 1}] ${gem.name}発動！しかし変換できる${fromLabel}タイルがなかった…`
+      );
+    } else if (gem.type === "aquaclothing") {
+      // 聖水の衣：次の被ダメージを吸収し、同じ分だけHPを回復する
+      state.absorbShield = true;
+      ui.setLog(`[${i + 1}] ${gem.name}発動！聖なる水の衣をまとった！`);
     }
 
     ui.renderBattleDialog();
@@ -609,9 +671,11 @@ async function executeAmuletSequence(totalCombo) {
         isNewGem = true;
       }
     } else {
-      const dropPool = [...state.gemMap.keys()].filter(
-        (id) => !state.singleColorGemIds.includes(id)
-      );
+      // ドロップ候補：ダンジョン2は多色魔石のみ、ダンジョン3以降は新魔石も加わる
+      const dropPool =
+        state.dungeonIndex >= 2
+          ? [...state.multiColorGemIds, ...state.rareGemIds]
+          : [...state.multiColorGemIds];
       if (dropPool.length > 0) {
         const dropId = dropPool[Math.floor(Math.random() * dropPool.length)];
         droppedGem = state.gemMap.get(dropId);
@@ -773,15 +837,25 @@ async function advanceEnemyTurns() {
       const reduction = state.damageReduction;
       const finalDamage = Math.max(1, Math.round(rawAttack * (1 - reduction)));
 
-      state.playerHp = Math.max(0, state.playerHp - finalDamage);
-
-      if (reduction > 0) {
-        state.damageReduction = 0;
+      if (state.absorbShield) {
+        // 聖水の衣：ダメージを受けず、同じ分だけHPを回復する
+        state.absorbShield = false;
+        if (reduction > 0) state.damageReduction = 0;
+        state.playerHp = Math.min(state.playerMaxHp, state.playerHp + finalDamage);
         ui.setLog(
-          `防護が${enemy.name}の攻撃${growthTag}を軽減！ ${finalDamage} のダメージを受けた！`
+          `聖水の衣が${enemy.name}の攻撃${growthTag}を吸収！ HPが${finalDamage}回復した！`
         );
       } else {
-        ui.setLog(`${enemy.name}の攻撃${growthTag}！ ${finalDamage} のダメージを受けた！`);
+        state.playerHp = Math.max(0, state.playerHp - finalDamage);
+
+        if (reduction > 0) {
+          state.damageReduction = 0;
+          ui.setLog(
+            `防護が${enemy.name}の攻撃${growthTag}を軽減！ ${finalDamage} のダメージを受けた！`
+          );
+        } else {
+          ui.setLog(`${enemy.name}の攻撃${growthTag}！ ${finalDamage} のダメージを受けた！`);
+        }
       }
 
       ui.renderBattleDialog();

@@ -266,5 +266,136 @@
       "basePower": 400,
       "description": "火4個＋闇4個以上で発動。焦熱の地獄で敵全体に大ダメージを与える。"
     }
+  ],
+  "rareGems": [
+    {
+      "id": "gem_firewall",
+      "name": "炎壁",
+      "attributes": [
+        "fire"
+      ],
+      "requirements": {
+        "fire": 6
+      },
+      "icon": "❤️‍🔥",
+      "type": "aoe",
+      "basePower": 300,
+      "shape": "row",
+      "description": "火タイルを横一列（6個）そろえて消すと発動。炎の壁で敵全体を攻撃。"
+    },
+    {
+      "id": "gem_icerock",
+      "name": "氷塊",
+      "attributes": [
+        "water"
+      ],
+      "requirements": {
+        "water": 4
+      },
+      "icon": "🧊",
+      "type": "attack",
+      "basePower": 240,
+      "shape": "square",
+      "description": "水タイル4個を正方形（2×2）にそろえて消すと発動。氷の岩で攻撃。"
+    },
+    {
+      "id": "gem_decay",
+      "name": "萎枯",
+      "attributes": [
+        "nature"
+      ],
+      "requirements": {
+        "nature": 3
+      },
+      "icon": "🍂",
+      "type": "weaken",
+      "basePower": 0,
+      "weakenRate": 0.3,
+      "duration": 3,
+      "description": "自然タイル3個で発動。敵1体の攻撃力を3ターン30%減らす（重ねがけなし）。"
+    },
+    {
+      "id": "gem_holylight",
+      "name": "聖化",
+      "attributes": [
+        "light"
+      ],
+      "requirements": {
+        "light": 3
+      },
+      "icon": "☀️",
+      "type": "convert",
+      "basePower": 0,
+      "convertFrom": "dark",
+      "convertTo": "light",
+      "description": "光タイル3個以上で発動。盤面の闇タイルすべてを光タイルに変換する。"
+    },
+    {
+      "id": "gem_demonised",
+      "name": "魔化",
+      "attributes": [
+        "dark"
+      ],
+      "requirements": {
+        "dark": 3
+      },
+      "icon": "🌠",
+      "type": "convert",
+      "basePower": 0,
+      "convertFrom": "light",
+      "convertTo": "dark",
+      "description": "闇タイル3個以上で発動。盤面の光タイルすべてを闇タイルに変換する。"
+    },
+    {
+      "id": "gem_holywater",
+      "name": "聖水",
+      "attributes": [
+        "light",
+        "water"
+      ],
+      "requirements": {
+        "light": 4,
+        "water": 3
+      },
+      "icon": "⛲️",
+      "type": "aquaclothing",
+      "basePower": 50,
+      "reduction": 0.5,
+      "description": "光4個＋水3個以上で発動。聖なる水の衣をまとい、次に受けるダメージを吸収して同じ分だけHPを回復する。"
+    },
+    {
+      "id": "gem_hellhound",
+      "name": "猟犬",
+      "attributes": [
+        "nature",
+        "dark"
+      ],
+      "requirements": {
+        "nature": 3,
+        "dark": 4
+      },
+      "icon": "🐺",
+      "type": "aoe",
+      "basePower": 420,
+      "description": "自然3個＋闇4個以上で発動。地獄の猟犬を召喚し、敵全体を攻撃。"
+    },
+    {
+      "id": "gem_maelstrom",
+      "name": "渦巻",
+      "attributes": [
+        "water",
+        "nature",
+        "dark"
+      ],
+      "requirements": {
+        "water": 3,
+        "nature": 3,
+        "dark": 3
+      },
+      "icon": "🌀",
+      "type": "attack",
+      "basePower": 600,
+      "description": "水3個＋自然3個＋闇3個以上で発動。大渦巻で敵1体に大ダメージを与える。"
+    }
   ]
 }

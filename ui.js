@@ -6,7 +6,7 @@ import {
   getGemExp,
   getGemLevelThresholds,
   getSealedSlotIndex
-} from "./state.js?v=20";
+} from "./state.js?v=21";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -375,17 +375,25 @@ export function createUI(state, callbacks) {
   }
 
   function gemTypeLabel(gem) {
-    return gem.type === "heal"
-      ? `回復 ${gem.basePower}`
-      : gem.type === "shield"
-        ? `被ダメ${Math.round((gem.reduction ?? 0.5) * 100)}%軽減`
-        : gem.type === "aoe"
-          ? `全体 ${gem.basePower}`
-          : gem.type === "aoe_heal"
-            ? `全体${gem.basePower}/癒${gem.healPower ?? 150}`
-            : gem.type === "delay"
-              ? `遅延 ${gem.delayTurns ?? 1}T`
-              : `威力 ${gem.basePower}`;
+    const label =
+      gem.type === "heal"
+        ? `回復 ${gem.basePower}`
+        : gem.type === "shield"
+          ? `被ダメ${Math.round((gem.reduction ?? 0.5) * 100)}%軽減`
+          : gem.type === "aoe"
+            ? `全体 ${gem.basePower}`
+            : gem.type === "aoe_heal"
+              ? `全体${gem.basePower}/癒${gem.healPower ?? 150}`
+              : gem.type === "delay"
+                ? `遅延 ${gem.delayTurns ?? 1}T`
+                : gem.type === "weaken"
+                  ? `弱体 ${Math.round((gem.weakenRate ?? 0.3) * 100)}%・${gem.duration ?? 3}T`
+                  : gem.type === "convert"
+                    ? `タイル変換`
+                    : gem.type === "aquaclothing"
+                      ? `ダメ吸収→回復`
+                      : `威力 ${gem.basePower}`;
+    return gem.shape ? `形：${label}` : label;
   }
 
   function renderGemDetail() {

@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=20";
+import { state, wait } from "./state.js?v=21";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -249,6 +249,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   async function resolveMatchesAndCascade() {
     let totalCombo = 0;
     state.manaPool = { fire: 0, water: 0, nature: 0, light: 0, dark: 0 };
+    state.shapeFlags = {};
     ui.renderManaPool();
 
     while (true) {
@@ -258,10 +259,54 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
       totalCombo++;
       ui.showCombo(totalCombo);
 
+      // 形判定（形魔石）：装備中の形魔石に対応する形がそろったら、そのタイルは
+      // マナにならず形の発動に使われる（1ターンに1回まで）
+      const shapeConsumed = new Set();
+      const rowGem = state.slots.find((g) => g && g.shape === "row");
+      if (rowGem && !state.shapeFlags[rowGem.id]) {
+        for (let r = 0; r < state.rows; r++) {
+          const rowIdx = [];
+          for (let c = 0; c < state.cols; c++) rowIdx.push(r * state.cols + c);
+          if (
+            rowIdx.every(
+              (idx) => matched.has(idx) && state.board[idx]?.attr === "fire"
+            )
+          ) {
+            state.shapeFlags[rowGem.id] = true;
+            rowIdx.forEach((idx) => shapeConsumed.add(idx));
+            break;
+          }
+        }
+      }
+      const squareGem = state.slots.find((g) => g && g.shape === "square");
+      if (squareGem && !state.shapeFlags[squareGem.id]) {
+        let found = false;
+        for (let r = 0; r < state.rows - 1 && !found; r++) {
+          for (let c = 0; c < state.cols - 1 && !found; c++) {
+            const sq = [
+              r * state.cols + c,
+              r * state.cols + c + 1,
+              (r + 1) * state.cols + c,
+              (r + 1) * state.cols + c + 1
+            ];
+            if (
+              sq.every(
+                (idx) => matched.has(idx) && state.board[idx]?.attr === "water"
+              )
+            ) {
+              state.shapeFlags[squareGem.id] = true;
+              sq.forEach((idx) => shapeConsumed.add(idx));
+              found = true;
+            }
+          }
+        }
+      }
+
       matched.forEach((idx) => {
         const tileObj = state.board[idx];
         // 毒タイルはマナにならない（お邪魔タイルはそもそもマッチしない）
-        if (tileObj.attr in state.manaPool) {
+        // 形判定に使われたタイルもマナにならない
+        if (!shapeConsumed.has(idx) && tileObj.attr in state.manaPool) {
           state.manaPool[tileObj.attr]++;
         }
         const el = state.tileEls.get(tileObj.uid);
@@ -404,6 +449,22 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     return targets.length;
   }
 
+  // 魔石効果用：指定属性のタイルをすべて別の属性に変える（聖化・魔化）
+  function convertAllTiles(fromAttr, toAttr) {
+    let count = 0;
+    state.board.forEach((tileObj) => {
+      if (tileObj && tileObj.attr === fromAttr) {
+        tileObj.attr = toAttr;
+        const el = state.tileEls.get(tileObj.uid);
+        if (el) el.remove();
+        state.tileEls.delete(tileObj.uid);
+        count++;
+      }
+    });
+    if (count > 0) renderBoard();
+    return count;
+  }
+
   return {
     createInitialBoard,
     renderBoard,
@@ -413,6 +474,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     stopMoveTimer,
     commitTurnAction,
     convertTilesToJunk,
-    convertTilesToPoison
+    convertTilesToPoison,
+    convertAllTiles
   };
 }

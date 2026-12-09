@@ -90,6 +90,10 @@ export const state = {
   targetEnemyIndex: 0,
   ownedGemIds: [],
   singleColorGemIds: [],
+  multiColorGemIds: [],
+  rareGemIds: [],
+  shapeFlags: {},
+  absorbShield: false,
   slots: new Array(SLOT_COUNT).fill(null),
   manaPool: { fire: 0, water: 0, nature: 0, light: 0, dark: 0 },
   draggingIndex: null,
@@ -223,7 +227,9 @@ export function getEnemyGrowthMultiplier() {
 }
 
 export function getEffectiveEnemyAttack(enemy) {
-  return Math.round(enemy.attack * getEnemyGrowthMultiplier());
+  // 弱体デバフ（萎枯）：持続中は攻撃力が weakenRate 分下がる
+  const weakenMult = enemy.weakenTurns > 0 ? 1 - (enemy.weakenRate ?? 0.3) : 1;
+  return Math.round(enemy.attack * getEnemyGrowthMultiplier() * weakenMult);
 }
 
 export function getAffinityMultiplier(gemAttributes, enemyAttribute) {
