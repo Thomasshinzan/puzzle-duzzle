@@ -1,5 +1,5 @@
-@import url("./components.css?v=23");
-@import url("./modals.css?v=23");
+@import url("./components.css?v=24");
+@import url("./modals.css?v=24");
 
 :root {
   --bg-dark: #11131a;
@@ -467,3 +467,56 @@ html, body {
 .bg-nature { background: var(--nature); }
 .bg-light  { background: var(--light); color: #111; }
 .bg-dark   { background: var(--dark); }
+
+/* ステータス画面のパネル */
+.status-panel {
+  width: 100%;
+  background: #111624;
+  border: 1px solid #2e3852;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.status-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.status-items {
+  border-top: 1px solid #2e3852;
+  padding-top: 8px;
+}
+
+.status-items-title {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.status-items-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.status-item-chip {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 700;
+}

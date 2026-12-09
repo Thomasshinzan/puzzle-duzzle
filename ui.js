@@ -5,8 +5,9 @@ import {
   getGemLevel,
   getGemExp,
   getGemLevelThresholds,
-  getSealedSlotIndex
-} from "./state.js?v=23";
+  getSealedSlotIndex,
+  getEnhanceCount
+} from "./state.js?v=24";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -47,7 +48,24 @@ export function createUI(state, callbacks) {
     rewardGemName: document.getElementById("reward-gem-name"),
     rewardGemDesc: document.getElementById("reward-gem-desc"),
     clearOpenDeckBtn: document.getElementById("clear-open-deck-btn"),
-    nextStageBtn: document.getElementById("next-stage-btn")
+    nextStageBtn: document.getElementById("next-stage-btn"),
+    dungeonScreen: document.getElementById("dungeon-screen"),
+    zukanScreen: document.getElementById("zukan-screen"),
+    settingsScreen: document.getElementById("settings-screen"),
+    navDungeonBtn: document.getElementById("nav-dungeon-btn"),
+    navZukanBtn: document.getElementById("nav-zukan-btn"),
+    navSettingsBtn: document.getElementById("nav-settings-btn"),
+    dungeonBackBtn: document.getElementById("dungeon-back-btn"),
+    zukanBackBtn: document.getElementById("zukan-back-btn"),
+    settingsBackBtn: document.getElementById("settings-back-btn"),
+    statusLevel: document.getElementById("status-level"),
+    statusExp: document.getElementById("status-exp"),
+    statusGold: document.getElementById("status-gold"),
+    statusItems: document.getElementById("status-items"),
+    zukanGemGrid: document.getElementById("zukan-gem-grid"),
+    zukanGemDetail: document.getElementById("zukan-gem-detail"),
+    dungeonModalHint: document.getElementById("dungeon-modal-hint"),
+    rewardLabel: document.getElementById("reward-label")
   };
 
   let selectedSlotIdx = 0;
@@ -62,14 +80,43 @@ export function createUI(state, callbacks) {
     return startIdx % len;
   }
 
+  function hideMenuScreens() {
+    if (dom.startScreen) dom.startScreen.classList.add("hidden");
+    if (dom.dungeonScreen) dom.dungeonScreen.classList.add("hidden");
+    if (dom.zukanScreen) dom.zukanScreen.classList.add("hidden");
+    if (dom.settingsScreen) dom.settingsScreen.classList.add("hidden");
+  }
+
+  // ステータス画面がホーム（旧スタート画面）
   function showStartScreen() {
     if (dom.appContainer) dom.appContainer.classList.add("hidden");
+    hideMenuScreens();
     if (dom.startScreen) dom.startScreen.classList.remove("hidden");
     updateStartProgress();
   }
 
+  function showDungeonScreen() {
+    if (dom.appContainer) dom.appContainer.classList.add("hidden");
+    hideMenuScreens();
+    if (dom.dungeonScreen) dom.dungeonScreen.classList.remove("hidden");
+    updateStartProgress();
+  }
+
+  function showZukanScreen() {
+    if (dom.appContainer) dom.appContainer.classList.add("hidden");
+    hideMenuScreens();
+    renderZukan();
+    if (dom.zukanScreen) dom.zukanScreen.classList.remove("hidden");
+  }
+
+  function showSettingsScreen() {
+    if (dom.appContainer) dom.appContainer.classList.add("hidden");
+    hideMenuScreens();
+    if (dom.settingsScreen) dom.settingsScreen.classList.remove("hidden");
+  }
+
   function showGameScreen() {
-    if (dom.startScreen) dom.startScreen.classList.add("hidden");
+    hideMenuScreens();
     if (dom.dungeonModal) dom.dungeonModal.classList.add("hidden");
     if (dom.appContainer) dom.appContainer.classList.remove("hidden");
   }
@@ -82,11 +129,46 @@ export function createUI(state, callbacks) {
     ).length;
     const gemCount = state.ownedGemIds?.length || 0;
     dom.startProgressBadge.textContent = `Lv${getPlayerLevel()} ・ 所持魔石 ${gemCount}個 ・ クリア済ダンジョン ${clearedCount}/${totalDungeons}`;
+
+    // ステータス画面のパネル
+    const level = getPlayerLevel();
+    if (dom.statusLevel) dom.statusLevel.textContent = `Lv${level}`;
+    if (dom.statusExp) {
+      const thresholds = state.config?.player?.levelThresholds ?? [];
+      const next = thresholds[level - 1];
+      dom.statusExp.textContent =
+        next != null
+          ? `${state.totalExp}（次のLvまで あと${next - state.totalExp}）`
+          : `${state.totalExp}（MAX）`;
+    }
+    if (dom.statusGold) dom.statusGold.textContent = `${state.totalGold} G`;
+    if (dom.statusItems) {
+      const owned = state.attrKeys.filter((attr) => getEnhanceCount(attr) > 0);
+      if (owned.length === 0) {
+        dom.statusItems.textContent = "なし";
+      } else {
+        dom.statusItems.innerHTML = owned
+          .map((attr) => {
+            const info = state.config?.attributes?.[attr];
+            const count = getEnhanceCount(attr);
+            return `<span class="status-item-chip">${info?.symbol ?? ""} ${info?.label ?? attr}の強化 ×${count}（+${count * 10}%）</span>`;
+          })
+          .join("");
+      }
+    }
+  }
+
+  const DUNGEON_HINT_DEFAULT =
+    "挑戦するダンジョンを選択してください（各全5ステージ構成）";
+
+  function notifyDungeonHint(text) {
+    if (dom.dungeonModalHint) dom.dungeonModalHint.textContent = text;
   }
 
   function openDungeonModal() {
     if (!dom.dungeonModal || !dom.dungeonList) return;
     dom.dungeonList.innerHTML = "";
+    notifyDungeonHint(DUNGEON_HINT_DEFAULT);
 
     state.dungeons.forEach((dungeon, idx) => {
       const prog = getDungeonProgress(dungeon.id);
@@ -94,6 +176,9 @@ export function createUI(state, callbacks) {
       const stageNum = Math.min(totalStages, (prog.stageIndex ?? 0) + 1);
       const statusText = prog.cleared ? "★ CLEARED" : `STAGE ${stageNum}/${totalStages}`;
       const isAdv = dungeon.badge === "ADVANCED";
+      const feeText = dungeon.entryFeeGold
+        ? `<p class="dungeon-card-desc">💰 参加料 ${dungeon.entryFeeGold}G（所持 ${state.totalGold}G）</p>`
+        : "";
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -107,6 +192,7 @@ export function createUI(state, callbacks) {
           <span class="dungeon-status-pill ${prog.cleared ? "cleared" : ""}">${statusText}</span>
         </div>
         <p class="dungeon-card-desc">${dungeon.description || ""}</p>
+        ${feeText}
       `;
 
       btn.addEventListener("click", () => {
@@ -534,6 +620,114 @@ export function createUI(state, callbacks) {
     dom.deckScreen.classList.remove("hidden");
   }
 
+  // ---- 魔石図鑑 ----
+  let selectedZukanGemId = null;
+
+  function zukanDropHint(gem) {
+    if (state.singleColorGemIds.includes(gem.id)) return "最初から所持している";
+    if (state.rareGemIds.includes(gem.id))
+      return "ダンジョン3以降のステージクリアでドロップ";
+    return "ダンジョン2以降のステージクリアでドロップ";
+  }
+
+  function renderZukanDetail() {
+    if (!dom.zukanGemDetail) return;
+    const gem = selectedZukanGemId ? state.gemMap.get(selectedZukanGemId) : null;
+    if (!gem) {
+      dom.zukanGemDetail.innerHTML = `<p class="deck-detail-empty">魔石をタップすると詳細が表示されます</p>`;
+      return;
+    }
+    const owned = state.ownedGemIds.includes(gem.id);
+    if (!owned) {
+      dom.zukanGemDetail.innerHTML = `
+        <div class="deck-detail-head">
+          <span class="deck-detail-icon zukan-silhouette">${gem.icon}</span>
+          <div class="deck-detail-titles">
+            <span class="deck-detail-name">？？？</span>
+            <span class="deck-detail-type">未入手の魔石</span>
+          </div>
+        </div>
+        <p class="deck-detail-desc">入手方法：${zukanDropHint(gem)}</p>
+      `;
+      return;
+    }
+    const level = getGemLevel(gem.id);
+    const exp = getGemExp(gem.id);
+    const thresholds = getGemLevelThresholds();
+    const nextThreshold = thresholds[level - 1];
+    const expText =
+      nextThreshold != null
+        ? `EXP ${exp} / ${nextThreshold}`
+        : `EXP ${exp}（MAX）`;
+    const enhanceText = (gem.attributes || [])
+      .map((attr) => {
+        const count = getEnhanceCount(attr);
+        const label = state.config?.attributes?.[attr]?.label ?? attr;
+        return count > 0 ? `${label}強化 +${count * 10}%` : null;
+      })
+      .filter(Boolean)
+      .join(" / ");
+    const reqText = Object.entries(gem.requirements)
+      .map(([attr, cnt]) => `${state.config.attributes[attr].label}×${cnt}`)
+      .join(" ");
+    dom.zukanGemDetail.innerHTML = `
+      <div class="deck-detail-head">
+        <span class="deck-detail-icon">${gem.icon}</span>
+        <div class="deck-detail-titles">
+          <span class="deck-detail-name">${gem.name}${level > 1 ? ` <span class="gem-level-badge">Lv${level}</span>` : ""}</span>
+          <span class="deck-detail-type">${gemTypeLabel(gem)} ／ 必要：${reqText}</span>
+        </div>
+      </div>
+      <p class="deck-detail-desc">${gem.description || ""}</p>
+      <p class="deck-detail-exp">${expText}${enhanceText ? ` ／ ${enhanceText}` : ""}</p>
+    `;
+  }
+
+  function renderZukan() {
+    if (!dom.zukanGemGrid) return;
+    dom.zukanGemGrid.innerHTML = "";
+    state.gemMap.forEach((gem) => {
+      const owned = state.ownedGemIds.includes(gem.id);
+      const level = getGemLevel(gem.id);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className =
+        `gem-grid-card` +
+        (owned ? "" : " zukan-unowned") +
+        (gem.id === selectedZukanGemId ? " is-selected" : "");
+      if (owned) {
+        if (gem.attributes.length >= 2) {
+          const stops = gem.attributes.map((a) => `var(--${a})`).join(", ");
+          card.style.borderImage = `linear-gradient(135deg, ${stops}) 1`;
+        } else if (gem.attributes.length === 1) {
+          card.style.borderColor = `var(--${gem.attributes[0]})`;
+        }
+        const reqPills = Object.entries(gem.requirements)
+          .map(
+            ([attr, cnt]) =>
+              `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${state.config.attributes[attr].label}${cnt}</span>`
+          )
+          .join("");
+        card.innerHTML = `
+          <span class="gem-grid-icon">${gem.icon}</span>
+          <span class="gem-grid-name">${gem.name}${level > 1 ? ` <span class="gem-level-badge">Lv${level}</span>` : ""}</span>
+          <span class="slot-req-container">${reqPills}</span>
+        `;
+      } else {
+        card.innerHTML = `
+          <span class="gem-grid-icon zukan-silhouette">${gem.icon}</span>
+          <span class="gem-grid-name">？？？</span>
+        `;
+      }
+      card.addEventListener("click", () => {
+        selectedZukanGemId = gem.id;
+        renderZukan();
+      });
+      dom.zukanGemGrid.appendChild(card);
+    });
+    renderZukanDetail();
+  }
+
   function closeDeckModal() {
     if (!dom.deckScreen) return;
     dom.deckScreen.classList.add("hidden");
@@ -552,6 +746,7 @@ export function createUI(state, callbacks) {
     isNewGem,
     dropLevel = 0,
     dropExpGained = 0,
+    droppedItem = null,
     playerLevelUp = 0,
     isFinalStage
   }) {
@@ -580,8 +775,20 @@ export function createUI(state, callbacks) {
           : baseText;
     }
 
-    if (droppedGem && dom.rewardGemBox) {
+    if (droppedItem && dom.rewardGemBox) {
+      const attrInfo = state.config?.attributes?.[droppedItem.attr];
       dom.rewardGemBox.classList.remove("hidden");
+      if (dom.rewardLabel) dom.rewardLabel.textContent = "✨ 強化アイテムを入手！";
+      if (dom.rewardGemIcon) dom.rewardGemIcon.textContent = attrInfo?.symbol ?? "✨";
+      if (dom.rewardGemName) {
+        dom.rewardGemName.textContent = `${attrInfo?.label ?? droppedItem.attr}の強化アイテム（所持 ${droppedItem.count}個）`;
+      }
+      if (dom.rewardGemDesc) {
+        dom.rewardGemDesc.textContent = `${attrInfo?.label ?? ""}属性を含む魔石の効果が +${droppedItem.count * 10}% になった！`;
+      }
+    } else if (droppedGem && dom.rewardGemBox) {
+      dom.rewardGemBox.classList.remove("hidden");
+      if (dom.rewardLabel) dom.rewardLabel.textContent = "✨ 新しい魔石を入手！";
       if (dom.rewardGemIcon) dom.rewardGemIcon.textContent = droppedGem.icon;
       if (dom.rewardGemName) {
         const rewardSuffix = isNewGem
@@ -610,6 +817,30 @@ export function createUI(state, callbacks) {
   function hideStageClearModal() {
     if (dom.clearModal) dom.clearModal.classList.add("hidden");
   }
+
+  dom.navDungeonBtn?.addEventListener("click", () => {
+    showDungeonScreen();
+  });
+
+  dom.navZukanBtn?.addEventListener("click", () => {
+    showZukanScreen();
+  });
+
+  dom.navSettingsBtn?.addEventListener("click", () => {
+    showSettingsScreen();
+  });
+
+  dom.dungeonBackBtn?.addEventListener("click", () => {
+    showStartScreen();
+  });
+
+  dom.zukanBackBtn?.addEventListener("click", () => {
+    showStartScreen();
+  });
+
+  dom.settingsBackBtn?.addEventListener("click", () => {
+    showStartScreen();
+  });
 
   dom.startPuzzleBtn?.addEventListener("click", () => {
     openDungeonModal();
@@ -654,7 +885,11 @@ export function createUI(state, callbacks) {
   return {
     showStartScreen,
     showGameScreen,
+    showDungeonScreen,
+    showZukanScreen,
+    showSettingsScreen,
     openDungeonModal,
+    notifyDungeonHint,
     updateStartProgress,
     setLog,
     showCombo,

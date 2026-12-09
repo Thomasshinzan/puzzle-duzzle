@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=23";
-import { createUI } from "./ui.js?v=23";
-import { createBoardController } from "./board.js?v=23";
+} from "./state.js?v=24";
+import { createUI } from "./ui.js?v=24";
+import { createBoardController } from "./board.js?v=24";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -88,10 +88,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=23"),
-    loadJsonSafe("./monsters.json?v=23"),
-    loadJsonSafe("./gems.json?v=23"),
-    loadJsonSafe("./stages.json?v=23", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=24"),
+    loadJsonSafe("./monsters.json?v=24"),
+    loadJsonSafe("./gems.json?v=24"),
+    loadJsonSafe("./stages.json?v=24", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -160,6 +160,8 @@ async function init() {
     state.slots = buildNormalizedSlots(savedEquipped);
     state.dungeonProgress = saved.dungeonProgress || {};
     state.totalExp = saved.totalExp ?? 0;
+    state.totalGold = saved.totalGold ?? 0;
+    state.enhanceItems = saved.enhanceItems ?? {};
     // 魔石の経験値：新形式（gemExp）があればそれを使い、旧形式（gemLevels）しかなければ換算する
     if (saved.gemExp) {
       state.gemExp = saved.gemExp;
@@ -214,6 +216,8 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   clearSavedProgress();
   applyInitialLoadout();
   state.totalExp = 0;
+  state.totalGold = 0;
+  state.enhanceItems = {};
   state.gemExp = {};
   state.ownedGemIds.forEach((id) => {
     state.gemExp[id] = 0;
@@ -236,6 +240,19 @@ function resetAllProgress({ returnToTitle = false } = {}) {
 function selectDungeonAndStart(dungeonIdx) {
   const dungeon = state.dungeons[dungeonIdx];
   if (!dungeon) return;
+
+  // 特別ダンジョンの通行料：挑戦のたびにゴールドを消費する
+  const fee = dungeon.entryFeeGold ?? 0;
+  if (fee > 0) {
+    if (state.totalGold < fee) {
+      ui.notifyDungeonHint(
+        `ゴールドが足りません（参加料 ${fee}G / 所持 ${state.totalGold}G）。通常ダンジョンで稼いでから挑戦しよう。`
+      );
+      return;
+    }
+    state.totalGold -= fee;
+    saveGameProgress();
+  }
 
   state.dungeonIndex = dungeonIdx;
   state.stages = dungeon.stages;
@@ -658,11 +675,18 @@ async function executeAmuletSequence(totalCombo) {
 
     // ドロップ報酬：ダンジョン1は固定報酬、ダンジョン2以降は多色魔石からランダム
     // すでに持っている魔石が出たら、その魔石の経験値になり、貯まるとレベルアップする
+    // 特別ダンジョンでは魔石ではなく強化アイテム（ランダムな属性）がドロップする
     let droppedGem = null;
     let isNewGem = false;
     let dropLevel = 0;
     let dropExpGained = 0;
-    if (state.dungeonIndex === 0) {
+    let droppedItem = null;
+    if (dungeon.dropType === "enhanceItem") {
+      const attr =
+        state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
+      state.enhanceItems[attr] = (state.enhanceItems[attr] ?? 0) + 1;
+      droppedItem = { attr, count: state.enhanceItems[attr] };
+    } else if (state.dungeonIndex === 0) {
       const rewardId = stage.rewardGemId;
       droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
       if (droppedGem && !state.ownedGemIds.includes(rewardId)) {
@@ -693,9 +717,10 @@ async function executeAmuletSequence(totalCombo) {
       }
     }
 
-    // 経験値を蓄積し、レベルアップ判定（レベルはセーブに残る）
+    // 経験値とゴールドを蓄積し、レベルアップ判定（どちらもセーブに残る）
     const prevLevel = getPlayerLevel(state.totalExp);
     state.totalExp += state.stageExp;
+    state.totalGold += state.stageGold;
     const nowLevel = getPlayerLevel(state.totalExp);
     const playerLevelUp = nowLevel > prevLevel ? nowLevel : 0;
     if (playerLevelUp > 0) {
@@ -731,18 +756,24 @@ async function executeAmuletSequence(totalCombo) {
       isNewGem,
       dropLevel,
       dropExpGained,
+      droppedItem,
       playerLevelUp,
       isFinalStage
     });
 
     if (!modalShown) {
-      const rewardMsg = droppedGem
-        ? dropLevel > 0
-          ? `【${droppedGem.name}】のレベルが${dropLevel}に上がった！`
-          : dropExpGained > 0
-            ? `【${droppedGem.name}】の経験値+${dropExpGained}`
-            : `【${droppedGem.name}】を獲得！`
+      const itemMsg = droppedItem
+        ? `【${state.config?.attributes?.[droppedItem.attr]?.label ?? droppedItem.attr}の強化アイテム】を獲得！`
         : "";
+      const rewardMsg =
+        itemMsg ||
+        (droppedGem
+          ? dropLevel > 0
+            ? `【${droppedGem.name}】のレベルが${dropLevel}に上がった！`
+            : dropExpGained > 0
+              ? `【${droppedGem.name}】の経験値+${dropExpGained}`
+              : `【${droppedGem.name}】を獲得！`
+          : "");
       ui.setLog(`${stage.name} クリア！ ${rewardMsg}`);
       if (!isFinalStage) {
         await wait(1400);

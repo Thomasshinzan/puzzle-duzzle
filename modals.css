@@ -491,3 +491,13 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 図鑑：未入手の魔石 */
+.gem-grid-card.zukan-unowned {
+  opacity: 0.55;
+}
+
+.zukan-silhouette {
+  filter: brightness(0) saturate(0);
+  opacity: 0.8;
+}

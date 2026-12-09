@@ -71,6 +71,8 @@ export const state = {
   stageExp: 0,
   stageGold: 0,
   totalExp: 0,
+  totalGold: 0,
+  enhanceItems: {},
   gemLevels: {},
   gemExp: {},
   cols: 6,
@@ -129,6 +131,8 @@ export function saveGameProgress() {
       ownedGemIds: [...state.ownedGemIds],
       equippedGemIds: state.slots.map((g) => (g ? g.id : null)),
       totalExp: state.totalExp,
+      totalGold: state.totalGold,
+      enhanceItems: { ...state.enhanceItems },
       gemExp: { ...state.gemExp }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -210,7 +214,23 @@ export function getPlayerDamageMultiplier() {
 
 // 魔石レベルのメリット（①案）：ダメージ・回復量 +5%/Lv（Lv1基準）
 export function getGemPowerMultiplier(gemId) {
-  return 1 + 0.05 * (getGemLevel(gemId) - 1);
+  const gem = state.gemMap.get(gemId);
+  return (1 + 0.05 * (getGemLevel(gemId) - 1)) * getEnhanceMultiplier(gem);
+}
+
+// 強化アイテム：その魔石が含む属性のアイテム1個につき効果+10%（複数属性は加算）。
+// 同一ターンに同じ属性のマナは最初の魔石が全消費するため、二重取りにはならない
+export function getEnhanceMultiplier(gem) {
+  if (!gem) return 1;
+  const total = (gem.attributes || []).reduce(
+    (sum, attr) => sum + (state.enhanceItems?.[attr] ?? 0),
+    0
+  );
+  return 1 + 0.1 * total;
+}
+
+export function getEnhanceCount(attr) {
+  return state.enhanceItems?.[attr] ?? 0;
 }
 
 // 魔石封印：封印スキル持ちの敵が生きている間、左端の装備中スロットが使用不可になる

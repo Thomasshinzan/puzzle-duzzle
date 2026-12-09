@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=23";
+import { state, wait } from "./state.js?v=24";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
