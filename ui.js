@@ -6,7 +6,7 @@ import {
   getGemExp,
   getGemLevelThresholds,
   getSealedSlotIndex
-} from "./state.js?v=21";
+} from "./state.js?v=22";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -485,13 +485,15 @@ export function createUI(state, callbacks) {
 
       const card = document.createElement("button");
       card.type = "button";
+      // attr-* クラスは付けない（タイル用のベタ塗り背景が付き、文字が読めなくなるため）。
+      // 属性色はボーダーで表す（単色=単色ボーダー、複合=グラデーションボーダー）
       card.className =
         `gem-grid-card` +
-        (gem.attributes.length === 1 ? ` attr-${gem.attributes[0]}` : "") +
         (isEquipped ? " is-equipped" : "") +
         (gem.id === selectedGemId ? " is-selected" : "");
-      if (gem.attributes.length === 2) {
-        card.style.borderImage = `linear-gradient(135deg, var(--${gem.attributes[0]}), var(--${gem.attributes[1]})) 1`;
+      if (gem.attributes.length >= 2) {
+        const stops = gem.attributes.map((a) => `var(--${a})`).join(", ");
+        card.style.borderImage = `linear-gradient(135deg, ${stops}) 1`;
       } else if (gem.attributes.length === 1) {
         card.style.borderColor = `var(--${gem.attributes[0]})`;
       }
