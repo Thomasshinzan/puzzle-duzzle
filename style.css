@@ -1,5 +1,5 @@
-@import url("./components.css?v=22");
-@import url("./modals.css?v=22");
+@import url("./components.css?v=23");
+@import url("./modals.css?v=23");
 
 :root {
   --bg-dark: #11131a;
@@ -256,16 +256,28 @@ html, body {
   filter: grayscale(1);
 }
 
-/* 2体横並び時のコンパクト調整 */
+/* 複数体横並び時の調整：横幅が足りないので縦に広げて折り返す */
 .enemy-list.multi-enemy .enemy-card {
-  padding: 4px 6px;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6px 7px;
+  gap: 5px;
 }
 
 .enemy-list.multi-enemy .enemy-sprite {
-  width: 38px;
-  height: 38px;
-  font-size: 1.45rem;
+  width: 40px;
+  height: 40px;
+  font-size: 1.5rem;
+  align-self: center;
+}
+
+.enemy-list.multi-enemy .enemy-info {
+  gap: 4px;
+}
+
+.enemy-list.multi-enemy .enemy-header-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 
 .enemy-list.multi-enemy .enemy-name {
@@ -275,10 +287,17 @@ html, body {
 .enemy-list.multi-enemy .turn-badge {
   font-size: 0.58rem;
   padding: 1px 5px;
+  margin-left: auto;
 }
 
 .enemy-list.multi-enemy .enemy-stats-row {
   font-size: 0.58rem;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.enemy-list.multi-enemy .hp-text {
+  margin-left: auto;
 }
 
 .target-badge {

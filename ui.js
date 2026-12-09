@@ -6,7 +6,7 @@ import {
   getGemExp,
   getGemLevelThresholds,
   getSealedSlotIndex
-} from "./state.js?v=22";
+} from "./state.js?v=23";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -213,7 +213,6 @@ export function createUI(state, callbacks) {
           <div class="enemy-header-row">
             <div class="enemy-name-group">
               <span class="attr-dot attr-${enemy.attribute}">${attrInfo.label}</span>
-              ${bossTagHtml}
               <h2 class="enemy-name">${enemy.name}</h2>
             </div>
             <span class="turn-badge ${enemy.currentTurn === 1 ? "urgent" : ""}">${turnText}</span>
@@ -222,6 +221,7 @@ export function createUI(state, callbacks) {
             <div class="hp-bar-fill enemy-hp-fill" style="width: ${pct}%"></div>
           </div>
           <div class="enemy-stats-row">
+            ${bossTagHtml}
             <span class="enemy-sub-stats">${statsText}</span>
             <span class="hp-text">HP ${enemy.hp}/${enemy.maxHp}</span>
           </div>
