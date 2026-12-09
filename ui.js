@@ -7,7 +7,7 @@ import {
   getGemLevelThresholds,
   getSealedSlotIndex,
   getEnhanceCount
-} from "./state.js?v=25";
+} from "./state.js?v=26";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -49,13 +49,11 @@ export function createUI(state, callbacks) {
     rewardGemDesc: document.getElementById("reward-gem-desc"),
     clearOpenDeckBtn: document.getElementById("clear-open-deck-btn"),
     nextStageBtn: document.getElementById("next-stage-btn"),
-    dungeonScreen: document.getElementById("dungeon-screen"),
     zukanScreen: document.getElementById("zukan-screen"),
     settingsScreen: document.getElementById("settings-screen"),
     navDungeonBtn: document.getElementById("nav-dungeon-btn"),
     navZukanBtn: document.getElementById("nav-zukan-btn"),
     navSettingsBtn: document.getElementById("nav-settings-btn"),
-    dungeonBackBtn: document.getElementById("dungeon-back-btn"),
     zukanBackBtn: document.getElementById("zukan-back-btn"),
     settingsBackBtn: document.getElementById("settings-back-btn"),
     statusLevel: document.getElementById("status-level"),
@@ -82,7 +80,6 @@ export function createUI(state, callbacks) {
 
   function hideMenuScreens() {
     if (dom.startScreen) dom.startScreen.classList.add("hidden");
-    if (dom.dungeonScreen) dom.dungeonScreen.classList.add("hidden");
     if (dom.zukanScreen) dom.zukanScreen.classList.add("hidden");
     if (dom.settingsScreen) dom.settingsScreen.classList.add("hidden");
   }
@@ -92,13 +89,6 @@ export function createUI(state, callbacks) {
     if (dom.appContainer) dom.appContainer.classList.add("hidden");
     hideMenuScreens();
     if (dom.startScreen) dom.startScreen.classList.remove("hidden");
-    updateStartProgress();
-  }
-
-  function showDungeonScreen() {
-    if (dom.appContainer) dom.appContainer.classList.add("hidden");
-    hideMenuScreens();
-    if (dom.dungeonScreen) dom.dungeonScreen.classList.remove("hidden");
     updateStartProgress();
   }
 
@@ -819,7 +809,7 @@ export function createUI(state, callbacks) {
   }
 
   dom.navDungeonBtn?.addEventListener("click", () => {
-    showDungeonScreen();
+    openDungeonModal();
   });
 
   dom.navZukanBtn?.addEventListener("click", () => {
@@ -828,10 +818,6 @@ export function createUI(state, callbacks) {
 
   dom.navSettingsBtn?.addEventListener("click", () => {
     showSettingsScreen();
-  });
-
-  dom.dungeonBackBtn?.addEventListener("click", () => {
-    showStartScreen();
   });
 
   dom.zukanBackBtn?.addEventListener("click", () => {
@@ -885,7 +871,6 @@ export function createUI(state, callbacks) {
   return {
     showStartScreen,
     showGameScreen,
-    showDungeonScreen,
     showZukanScreen,
     showSettingsScreen,
     openDungeonModal,
