@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=29";
+import { state, wait } from "./state.js?v=30";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -254,10 +254,6 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
     while (true) {
       const matched = findMatches();
-      if (matched.size === 0) break;
-
-      totalCombo++;
-      ui.showCombo(totalCombo);
 
       // 形判定（形魔石）：装備中の形魔石に対応する形がそろったら、そのタイルは
       // マナにならず形の発動に使われる（1ターンに1回まで）
@@ -280,6 +276,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
       }
       const squareGem = state.slots.find((g) => g && g.shape === "square");
       if (squareGem && !state.shapeFlags[squareGem.id]) {
+        // 2×2は単独では3個マッチにならないので、マッチ集合ではなく盤面から直接探す
         let found = false;
         for (let r = 0; r < state.rows - 1 && !found; r++) {
           for (let c = 0; c < state.cols - 1 && !found; c++) {
@@ -289,11 +286,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
               (r + 1) * state.cols + c,
               (r + 1) * state.cols + c + 1
             ];
-            if (
-              sq.every(
-                (idx) => matched.has(idx) && state.board[idx]?.attr === "water"
-              )
-            ) {
+            if (sq.every((idx) => state.board[idx]?.attr === "water")) {
               state.shapeFlags[squareGem.id] = true;
               sq.forEach((idx) => shapeConsumed.add(idx));
               found = true;
@@ -301,6 +294,11 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
           }
         }
       }
+
+      if (matched.size === 0 && shapeConsumed.size === 0) break;
+
+      totalCombo++;
+      ui.showCombo(totalCombo);
 
       matched.forEach((idx) => {
         const tileObj = state.board[idx];
@@ -312,10 +310,16 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         const el = state.tileEls.get(tileObj.uid);
         if (el) el.classList.add("matched");
       });
+      // 形判定で消えるタイル（マッチに含まれない分）にも消去表示を付ける
+      shapeConsumed.forEach((idx) => {
+        if (matched.has(idx)) return;
+        const el = state.tileEls.get(state.board[idx].uid);
+        if (el) el.classList.add("matched");
+      });
 
       // お邪魔タイルはマッチの隣にあると巻き込まれて消える（マナ・効果なし）
       const swept = new Set();
-      matched.forEach((idx) => {
+      [...matched, ...shapeConsumed].forEach((idx) => {
         const r = Math.floor(idx / state.cols);
         const c = idx % state.cols;
         const neighbors = [];
@@ -339,7 +343,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         (idx) => state.board[idx]?.attr === "poison"
       ).length;
 
-      [...matched, ...swept].forEach((idx) => {
+      [...matched, ...shapeConsumed, ...swept].forEach((idx) => {
         const tileObj = state.board[idx];
         const el = state.tileEls.get(tileObj.uid);
         if (el) el.remove();
