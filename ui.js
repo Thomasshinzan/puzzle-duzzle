@@ -7,7 +7,7 @@ import {
   getGemLevelThresholds,
   getSealedSlotIndex,
   getEnhanceCount
-} from "./state.js?v=27";
+} from "./state.js?v=28";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -357,8 +357,8 @@ export function createUI(state, callbacks) {
 
     const reqBadges = Object.entries(gem.requirements)
       .map(([attr, minCount]) => {
-        const label = state.config.attributes[attr].label;
-        return `<span class="req-pill bg-${attr}">${label}${minCount}</span>`;
+        // 属性は色で示し、文字は出さない（数字のみ）。3色魔石でも崩れないように
+        return `<span class="req-pill bg-${attr}">${minCount}</span>`;
       })
       .join("");
 
@@ -489,7 +489,7 @@ export function createUI(state, callbacks) {
         ? `EXP ${exp}（最大レベル）`
         : `EXP ${exp} / 次のLvまで あと${nextThreshold - exp}`;
     const reqText = Object.entries(gem.requirements)
-      .map(([attr, cnt]) => `${state.config.attributes[attr].label}${cnt}`)
+      .map(([attr, cnt]) => `${cnt}`)
       .join("＋");
     const equippedSlotIndex = state.slots.findIndex((s) => s && s.id === gem.id);
 
@@ -577,7 +577,7 @@ export function createUI(state, callbacks) {
       const reqPills = Object.entries(gem.requirements)
         .map(
           ([attr, cnt]) =>
-            `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${state.config.attributes[attr].label}${cnt}</span>`
+            `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${cnt}</span>`
         )
         .join("");
       const equippedTag = isEquipped
@@ -695,7 +695,7 @@ export function createUI(state, callbacks) {
         const reqPills = Object.entries(gem.requirements)
           .map(
             ([attr, cnt]) =>
-              `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${state.config.attributes[attr].label}${cnt}</span>`
+              `<span class="slot-req-pill" style="color: var(--${attr}); border-color: var(--${attr});">${cnt}</span>`
           )
           .join("");
         card.innerHTML = `

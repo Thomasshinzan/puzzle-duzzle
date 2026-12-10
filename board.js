@@ -1,12 +1,14 @@
-import { state, wait } from "./state.js?v=27";
+import { state, wait } from "./state.js?v=28";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
     return state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
   }
 
-  function makeTileObj(attr) {
-    return { uid: state.nextUid++, attr };
+  function makeTileObj(attr, fromStart = false) {
+    // fromStart: 戦闘開始時の盤面にあったタイルか。敵のタイル変換スキルは
+    // 開始時タイルだけを対象にし、補充タイルは対象にしない（Alanの仕様）
+    return { uid: state.nextUid++, attr, fromStart };
   }
 
   function createInitialBoard() {
@@ -29,7 +31,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
           state.board[i - state.cols].attr === attr &&
           state.board[i - state.cols * 2].attr === attr)
       );
-      state.board[i] = makeTileObj(attr);
+      state.board[i] = makeTileObj(attr, true);
     }
   }
 
@@ -412,10 +414,13 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   }
 
   // 敵スキル用：指定属性のタイルをすべてお邪魔タイルに変える
+  // 対象は戦闘開始時に盤面にあったタイルのみ（補充タイルは変換されない）
   function convertTilesToJunk(attr) {
     const targets = [];
     state.board.forEach((tileObj, idx) => {
-      if (tileObj && tileObj.attr === attr) targets.push(idx);
+      if (tileObj && tileObj.attr === attr && tileObj.fromStart) {
+        targets.push(idx);
+      }
     });
     targets.forEach((idx) => {
       const tileObj = state.board[idx];
@@ -429,10 +434,16 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   }
 
   // 敵スキル用：指定属性のタイルを最大count個まで毒タイルに変える
+  // 対象は戦闘開始時に盤面にあったタイルのみ（補充タイルは変換されない）
   function convertTilesToPoison(attr, count = 5) {
     const targets = [];
     state.board.forEach((tileObj, idx) => {
-      if (tileObj && tileObj.attr === attr && targets.length < count) {
+      if (
+        tileObj &&
+        tileObj.attr === attr &&
+        tileObj.fromStart &&
+        targets.length < count
+      ) {
         targets.push(idx);
       }
     });
