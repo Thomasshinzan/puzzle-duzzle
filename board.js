@@ -1,14 +1,12 @@
-import { state, wait } from "./state.js?v=28";
+import { state, wait } from "./state.js?v=29";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
     return state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
   }
 
-  function makeTileObj(attr, fromStart = false) {
-    // fromStart: 戦闘開始時の盤面にあったタイルか。敵のタイル変換スキルは
-    // 開始時タイルだけを対象にし、補充タイルは対象にしない（Alanの仕様）
-    return { uid: state.nextUid++, attr, fromStart };
+  function makeTileObj(attr) {
+    return { uid: state.nextUid++, attr };
   }
 
   function createInitialBoard() {
@@ -31,7 +29,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
           state.board[i - state.cols].attr === attr &&
           state.board[i - state.cols * 2].attr === attr)
       );
-      state.board[i] = makeTileObj(attr, true);
+      state.board[i] = makeTileObj(attr);
     }
   }
 
@@ -414,13 +412,12 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   }
 
   // 敵スキル用：指定属性のタイルをすべてお邪魔タイルに変える
-  // 対象は戦闘開始時に盤面にあったタイルのみ（補充タイルは変換されない）
+  // 対象は発動時点の盤面にあるタイルのみ。補充タイルはそのターンは変換されず、
+  // 次回発動時に盤面にあれば対象になる（Alan確認済み仕様 2026-12-10）
   function convertTilesToJunk(attr) {
     const targets = [];
     state.board.forEach((tileObj, idx) => {
-      if (tileObj && tileObj.attr === attr && tileObj.fromStart) {
-        targets.push(idx);
-      }
+      if (tileObj && tileObj.attr === attr) targets.push(idx);
     });
     targets.forEach((idx) => {
       const tileObj = state.board[idx];
@@ -434,16 +431,11 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   }
 
   // 敵スキル用：指定属性のタイルを最大count個まで毒タイルに変える
-  // 対象は戦闘開始時に盤面にあったタイルのみ（補充タイルは変換されない）
+  // 対象は発動時点の盤面にあるタイルのみ（同上）
   function convertTilesToPoison(attr, count = 5) {
     const targets = [];
     state.board.forEach((tileObj, idx) => {
-      if (
-        tileObj &&
-        tileObj.attr === attr &&
-        tileObj.fromStart &&
-        targets.length < count
-      ) {
+      if (tileObj && tileObj.attr === attr && targets.length < count) {
         targets.push(idx);
       }
     });
