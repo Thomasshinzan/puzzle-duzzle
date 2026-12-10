@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=26";
-import { createUI } from "./ui.js?v=26";
-import { createBoardController } from "./board.js?v=26";
+} from "./state.js?v=27";
+import { createUI } from "./ui.js?v=27";
+import { createBoardController } from "./board.js?v=27";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -88,10 +88,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=26"),
-    loadJsonSafe("./monsters.json?v=26"),
-    loadJsonSafe("./gems.json?v=26"),
-    loadJsonSafe("./stages.json?v=26", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=27"),
+    loadJsonSafe("./monsters.json?v=27"),
+    loadJsonSafe("./gems.json?v=27"),
+    loadJsonSafe("./stages.json?v=27", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -681,7 +681,9 @@ async function executeAmuletSequence(totalCombo) {
     let dropLevel = 0;
     let dropExpGained = 0;
     let droppedItem = null;
-    if (dungeon.dropType === "enhanceItem") {
+    // 特別ダンジョン：確率で強化アイテム、それ以外は通常の魔石ドロップ（D3以降プール）
+    const itemDropRate = state.config?.specialItemDropRate ?? 0.3;
+    if (dungeon.dropType === "enhanceItem" && Math.random() < itemDropRate) {
       const attr =
         state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
       state.enhanceItems[attr] = (state.enhanceItems[attr] ?? 0) + 1;

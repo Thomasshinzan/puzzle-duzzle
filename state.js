@@ -218,7 +218,7 @@ export function getGemPowerMultiplier(gemId) {
   return (1 + 0.05 * (getGemLevel(gemId) - 1)) * getEnhanceMultiplier(gem);
 }
 
-// 強化アイテム：その魔石が含む属性のアイテム1個につき効果+10%（複数属性は加算）。
+// 強化アイテム：その魔石が含む属性のアイテム1個につき効果+5%（複数属性は加算）。
 // 同一ターンに同じ属性のマナは最初の魔石が全消費するため、二重取りにはならない
 export function getEnhanceMultiplier(gem) {
   if (!gem) return 1;
@@ -226,7 +226,7 @@ export function getEnhanceMultiplier(gem) {
     (sum, attr) => sum + (state.enhanceItems?.[attr] ?? 0),
     0
   );
-  return 1 + 0.1 * total;
+  return 1 + 0.05 * total;
 }
 
 export function getEnhanceCount(attr) {

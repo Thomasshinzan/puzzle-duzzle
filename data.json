@@ -96,5 +96,6 @@
     6500
   ],
   "duplicateGemExp": 100,
-  "poisonDamagePerTile": 50
+  "poisonDamagePerTile": 50,
+  "specialItemDropRate": 0.3
 }

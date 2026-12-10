@@ -7,7 +7,7 @@ import {
   getGemLevelThresholds,
   getSealedSlotIndex,
   getEnhanceCount
-} from "./state.js?v=26";
+} from "./state.js?v=27";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -141,7 +141,7 @@ export function createUI(state, callbacks) {
           .map((attr) => {
             const info = state.config?.attributes?.[attr];
             const count = getEnhanceCount(attr);
-            return `<span class="status-item-chip">${info?.symbol ?? ""} ${info?.label ?? attr}の強化 ×${count}（+${count * 10}%）</span>`;
+            return `<span class="status-item-chip">${info?.symbol ?? ""} ${info?.label ?? attr}の強化 ×${count}（+${count * 5}%）</span>`;
           })
           .join("");
       }
@@ -653,7 +653,7 @@ export function createUI(state, callbacks) {
       .map((attr) => {
         const count = getEnhanceCount(attr);
         const label = state.config?.attributes?.[attr]?.label ?? attr;
-        return count > 0 ? `${label}強化 +${count * 10}%` : null;
+        return count > 0 ? `${label}強化 +${count * 5}%` : null;
       })
       .filter(Boolean)
       .join(" / ");
@@ -774,7 +774,7 @@ export function createUI(state, callbacks) {
         dom.rewardGemName.textContent = `${attrInfo?.label ?? droppedItem.attr}の強化アイテム（所持 ${droppedItem.count}個）`;
       }
       if (dom.rewardGemDesc) {
-        dom.rewardGemDesc.textContent = `${attrInfo?.label ?? ""}属性を含む魔石の効果が +${droppedItem.count * 10}% になった！`;
+        dom.rewardGemDesc.textContent = `${attrInfo?.label ?? ""}属性を含む魔石の効果が +${droppedItem.count * 5}% になった！`;
       }
     } else if (droppedGem && dom.rewardGemBox) {
       dom.rewardGemBox.classList.remove("hidden");
