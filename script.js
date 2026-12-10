@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=30";
-import { createUI } from "./ui.js?v=30";
-import { createBoardController } from "./board.js?v=30";
+} from "./state.js?v=31";
+import { createUI } from "./ui.js?v=31";
+import { createBoardController } from "./board.js?v=31";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -35,6 +35,8 @@ const ui = createUI(state, {
     state.turnTimerActive = false;
     state.draggingIndex = null;
     state.slotDraggingIndex = null;
+    // 無限回廊の途中離脱は敗北扱い（未確定の報酬は失われる）
+    handleDefeatCleanup();
   },
   onSlotDragStarted() {
     boardCtrl?.startMoveTimer(() => boardCtrl.commitTurnAction());
@@ -56,6 +58,11 @@ const ui = createUI(state, {
     saveGameProgress();
   },
   onNextStage() {
+    if (isEndlessRun()) {
+      startEndlessFloor(state.endlessFloor + 1);
+      state.isBusy = false;
+      return;
+    }
     const isFinalStage = state.stageIndex >= state.stages.length - 1;
     if (isFinalStage) {
       ui.showStartScreen();
@@ -64,6 +71,18 @@ const ui = createUI(state, {
       return;
     }
     startStage(state.stageIndex + 1);
+    state.isBusy = false;
+  },
+  onRetreat() {
+    // 無限回廊から撤退：未確定の報酬も確定して持ち帰る
+    if (isEndlessRun()) {
+      bankRewards(state.endlessPendingExp, state.endlessPendingGold);
+      state.endlessPendingExp = 0;
+      state.endlessPendingGold = 0;
+      state.endlessFloor = 0;
+      saveGameProgress();
+    }
+    ui.showStartScreen();
     state.isBusy = false;
   },
   onResetSave() {
@@ -88,10 +107,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=30"),
-    loadJsonSafe("./monsters.json?v=30"),
-    loadJsonSafe("./gems.json?v=30"),
-    loadJsonSafe("./stages.json?v=30", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=31"),
+    loadJsonSafe("./monsters.json?v=31"),
+    loadJsonSafe("./gems.json?v=31"),
+    loadJsonSafe("./stages.json?v=31", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -162,6 +181,7 @@ async function init() {
     state.totalExp = saved.totalExp ?? 0;
     state.totalGold = saved.totalGold ?? 0;
     state.enhanceItems = saved.enhanceItems ?? {};
+    state.endlessBestFloor = saved.endlessBestFloor ?? 0;
     // 魔石の経験値：新形式（gemExp）があればそれを使い、旧形式（gemLevels）しかなければ換算する
     if (saved.gemExp) {
       state.gemExp = saved.gemExp;
@@ -218,6 +238,10 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   state.totalExp = 0;
   state.totalGold = 0;
   state.enhanceItems = {};
+  state.endlessFloor = 0;
+  state.endlessPendingExp = 0;
+  state.endlessPendingGold = 0;
+  state.endlessBestFloor = 0;
   state.gemExp = {};
   state.ownedGemIds.forEach((id) => {
     state.gemExp[id] = 0;
@@ -237,9 +261,36 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   }
 }
 
+function isEndlessRun() {
+  return (
+    state.dungeons[state.dungeonIndex]?.endless === true && state.endlessFloor > 0
+  );
+}
+
 function selectDungeonAndStart(dungeonIdx) {
   const dungeon = state.dungeons[dungeonIdx];
   if (!dungeon) return;
+
+  // 無限回廊：解放条件を満たしていれば無料で1Fから挑戦
+  if (dungeon.endless) {
+    const unlockId = dungeon.unlockDungeonId;
+    if (unlockId && !getDungeonProgress(unlockId).cleared) {
+      const unlockDungeon = state.dungeons.find((d) => d.id === unlockId);
+      ui.notifyDungeonHint(
+        `「${unlockDungeon?.name ?? unlockId}」をクリアすると解放されます。`
+      );
+      return;
+    }
+    state.dungeonIndex = dungeonIdx;
+    state.stages = [];
+    state.endlessPendingExp = 0;
+    state.endlessPendingGold = 0;
+    ui.showGameScreen();
+    state.playerHp = state.playerMaxHp;
+    startEndlessFloor(1);
+    state.isBusy = false;
+    return;
+  }
 
   // 特別ダンジョンの通行料：挑戦のたびにゴールドを消費する
   const fee = dungeon.entryFeeGold ?? 0;
@@ -306,10 +357,16 @@ function spawnEncounter(encounterEntry) {
     .filter(Boolean)
     .map((base) => {
       // ダンジョン別倍率（ダンジョン2以降のモンスターを強化する）
-      const hpScale =
-        state.config?.battle?.dungeonHpMultipliers?.[state.dungeonIndex] ?? 1;
-      const atkScale =
-        state.config?.battle?.dungeonAtkMultipliers?.[state.dungeonIndex] ?? 1;
+      // 無限回廊はフロア数に応じて倍率が上がる
+      const endlessCfg = state.config?.endless ?? {};
+      const hpScale = isEndlessRun()
+        ? (endlessCfg.hpBase ?? 1.6) +
+          (endlessCfg.hpPerFloor ?? 0.1) * (state.endlessFloor - 1)
+        : state.config?.battle?.dungeonHpMultipliers?.[state.dungeonIndex] ?? 1;
+      const atkScale = isEndlessRun()
+        ? (endlessCfg.atkBase ?? 1.2) +
+          (endlessCfg.atkPerFloor ?? 0.03) * (state.endlessFloor - 1)
+        : state.config?.battle?.dungeonAtkMultipliers?.[state.dungeonIndex] ?? 1;
       const scaledMaxHp = Math.round((base.maxHp * hpScale) / 5) * 5;
       const scaledAttack = Math.round((base.attack * atkScale) / 5) * 5;
       return {
@@ -325,6 +382,158 @@ function spawnEncounter(encounterEntry) {
       };
     });
   state.targetEnemyIndex = 0;
+}
+
+// ===== 無限回廊（エンドレスダンジョン） =====
+// 1フロア=1戦闘、HP持ち越し。5フロアごとに報酬確定＋ドロップ抽選。
+// 敗北・途中離脱で未確定の報酬は失われ、フロアクリア後の撤退では確定して持ち帰れる。
+
+function generateEndlessEncounter(floor) {
+  const monsters = [...state.monsterMap.values()];
+  const bosses = monsters.filter((m) => m.isBoss);
+  const normals = monsters.filter((m) => !m.isBoss);
+  const draw = (pool, n) => {
+    const copy = [...pool];
+    const picked = [];
+    while (picked.length < n && copy.length > 0) {
+      picked.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
+    }
+    return picked;
+  };
+  const checkpointEvery = state.config?.endless?.checkpointEvery ?? 5;
+  if (floor % checkpointEvery === 0 && bosses.length > 0) {
+    return [draw(bosses, 1)[0].id, ...draw(normals, 2).map((m) => m.id)];
+  }
+  const count = floor <= 4 ? 2 : 3;
+  return draw(normals, count).map((m) => m.id);
+}
+
+function startEndlessFloor(floor) {
+  state.endlessFloor = floor;
+  state.encounterIndex = 0;
+  state.stageExp = 0;
+  state.stageGold = 0;
+  state.damageReduction = 0;
+  state.absorbShield = false;
+  state.turnTimerActive = false;
+  spawnEncounter(generateEndlessEncounter(floor));
+  boardCtrl.createInitialBoard();
+  renderAll();
+  const checkpointEvery = state.config?.endless?.checkpointEvery ?? 5;
+  ui.setLog(
+    floor % checkpointEvery === 0
+      ? `無限回廊 ${floor}F — ボスフロア！`
+      : `無限回廊 ${floor}F 開始！`
+  );
+}
+
+// EXP・ゴールドを確定し、レベルアップしたら現在HPも増やす。戻り値は新レベル（無ければ0）
+function bankRewards(exp, gold) {
+  const prevLevel = getPlayerLevel(state.totalExp);
+  state.totalExp += exp;
+  state.totalGold += gold;
+  const nowLevel = getPlayerLevel(state.totalExp);
+  const playerLevelUp = nowLevel > prevLevel ? nowLevel : 0;
+  if (playerLevelUp > 0) {
+    state.playerMaxHp = getPlayerMaxHp();
+    state.playerHp = Math.min(
+      state.playerMaxHp,
+      state.playerHp + 100 * (nowLevel - prevLevel)
+    );
+  }
+  return playerLevelUp;
+}
+
+// チェックポイントのドロップ抽選：強化アイテム30% / 魔石70%（ダンジョン3以降プール）
+function rollCheckpointDrop() {
+  const itemRate = state.config?.endless?.itemDropRate ?? 0.3;
+  if (Math.random() < itemRate) {
+    const attr =
+      state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
+    state.enhanceItems[attr] = (state.enhanceItems[attr] ?? 0) + 1;
+    return { droppedItem: { attr, count: state.enhanceItems[attr] } };
+  }
+  const pool = [...state.multiColorGemIds, ...state.rareGemIds];
+  if (pool.length === 0) return {};
+  const dropId = pool[Math.floor(Math.random() * pool.length)];
+  const droppedGem = state.gemMap.get(dropId);
+  if (state.ownedGemIds.includes(dropId)) {
+    const prevGemLevel = getGemLevel(dropId);
+    const dropExpGained = state.config?.duplicateGemExp ?? 100;
+    state.gemExp[dropId] = (state.gemExp[dropId] ?? 0) + dropExpGained;
+    const newGemLevel = getGemLevel(dropId);
+    return {
+      droppedGem,
+      isNewGem: false,
+      dropLevel: newGemLevel > prevGemLevel ? newGemLevel : 0,
+      dropExpGained
+    };
+  }
+  state.ownedGemIds.push(dropId);
+  state.gemExp[dropId] = 0;
+  return { droppedGem, isNewGem: true, dropLevel: 0, dropExpGained: 0 };
+}
+
+async function handleEndlessFloorClear() {
+  const floor = state.endlessFloor;
+  const checkpointEvery = state.config?.endless?.checkpointEvery ?? 5;
+  ui.setLog(`無限回廊 ${floor}F の魔物をすべて撃破！`);
+  await wait(700);
+
+  state.endlessPendingExp += state.stageExp;
+  state.endlessPendingGold += state.stageGold;
+  if (floor > state.endlessBestFloor) state.endlessBestFloor = floor;
+
+  const isCheckpoint = floor % checkpointEvery === 0;
+  let drop = {};
+  let playerLevelUp = 0;
+  let bankedExp = 0;
+  let bankedGold = 0;
+  if (isCheckpoint) {
+    bankedExp = state.endlessPendingExp;
+    bankedGold = state.endlessPendingGold;
+    playerLevelUp = bankRewards(bankedExp, bankedGold);
+    state.endlessPendingExp = 0;
+    state.endlessPendingGold = 0;
+    drop = rollCheckpointDrop();
+  }
+  saveGameProgress();
+
+  const summaryText = isCheckpoint
+    ? `チェックポイント到達！ 報酬確定 EXP +${bankedExp} / GOLD +${bankedGold}`
+    : `未確定報酬 EXP ${state.endlessPendingExp} / GOLD ${state.endlessPendingGold}（あと${checkpointEvery - (floor % checkpointEvery)}Fで確定）`;
+  const modalShown = ui.showStageClearModal({
+    bannerText: isCheckpoint ? "CHECKPOINT!" : "FLOOR CLEAR!",
+    titleText: `無限回廊 ${floor}F クリア！`,
+    summaryText:
+      playerLevelUp > 0
+        ? `${summaryText} レベルアップ！ Lv${playerLevelUp}になった！`
+        : summaryText,
+    nextBtnText: `次のフロア（${floor + 1}F）へ ▶`,
+    showRetreat: true,
+    droppedGem: drop.droppedGem ?? null,
+    isNewGem: drop.isNewGem ?? false,
+    dropLevel: drop.dropLevel ?? 0,
+    dropExpGained: drop.dropExpGained ?? 0,
+    droppedItem: drop.droppedItem ?? null
+  });
+
+  if (!modalShown) {
+    await wait(1400);
+    startEndlessFloor(floor + 1);
+    return false;
+  }
+  return true;
+}
+
+// 敗北・途中離脱時の後始末：無限回廊の未確定報酬は失われる
+function handleDefeatCleanup() {
+  if (isEndlessRun()) {
+    state.endlessPendingExp = 0;
+    state.endlessPendingGold = 0;
+    state.endlessFloor = 0;
+    saveGameProgress();
+  }
 }
 
 function getActiveTargetIndex() {
@@ -370,6 +579,7 @@ async function resolveTurn() {
       state.defeated = false;
       state.playerHp = state.playerMaxHp;
       state.damageReduction = 0;
+      handleDefeatCleanup();
       ui.showStartScreen();
       defeatHandled = true;
     } else if (totalCombo > 0) {
@@ -410,6 +620,7 @@ async function resolveTurn() {
         state.defeated = false;
         state.playerHp = state.playerMaxHp;
         state.damageReduction = 0;
+        handleDefeatCleanup();
         ui.showStartScreen();
       } else {
         // 属性無効の残りターンはバトルログに出す（敵カードには出さない）
@@ -660,6 +871,9 @@ async function executeAmuletSequence(totalCombo) {
   }
 
   if (areAllEnemiesDefeated()) {
+    if (isEndlessRun()) {
+      return await handleEndlessFloorClear();
+    }
     const dungeon = state.dungeons[state.dungeonIndex];
     const stage = state.stages[state.stageIndex];
     ui.setLog(`${stage.name} の魔物をすべて撃破！`);

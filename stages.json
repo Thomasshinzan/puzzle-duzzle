@@ -264,6 +264,15 @@
           ]
         }
       ]
+    },
+    {
+      "id": "dungeon_endless",
+      "name": "無限ダンジョン：無限回廊",
+      "badge": "ENDLESS",
+      "description": "終わりのない回廊。HP持ち越しで何フロア進めるか。5フロアごとに報酬が確定しドロップ抽選、敗北すると未確定の報酬は失われる。ダンジョン3クリアで解放。",
+      "endless": true,
+      "unlockDungeonId": "dungeon_dark_tower",
+      "stages": []
     }
   ]
 }

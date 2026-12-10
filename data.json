@@ -97,5 +97,13 @@
   ],
   "duplicateGemExp": 100,
   "poisonDamagePerTile": 50,
-  "specialItemDropRate": 0.3
+  "specialItemDropRate": 0.3,
+  "endless": {
+    "hpBase": 1.6,
+    "hpPerFloor": 0.1,
+    "atkBase": 1.2,
+    "atkPerFloor": 0.03,
+    "checkpointEvery": 5,
+    "itemDropRate": 0.3
+  }
 }

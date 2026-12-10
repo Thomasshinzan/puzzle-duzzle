@@ -96,6 +96,11 @@ export const state = {
   rareGemIds: [],
   shapeFlags: {},
   absorbShield: false,
+  // 無限回廊：現在のフロア（0=挑戦中ではない）、未確定報酬、最高到達記録
+  endlessFloor: 0,
+  endlessPendingExp: 0,
+  endlessPendingGold: 0,
+  endlessBestFloor: 0,
   slots: new Array(SLOT_COUNT).fill(null),
   manaPool: { fire: 0, water: 0, nature: 0, light: 0, dark: 0 },
   draggingIndex: null,
@@ -133,6 +138,7 @@ export function saveGameProgress() {
       totalExp: state.totalExp,
       totalGold: state.totalGold,
       enhanceItems: { ...state.enhanceItems },
+      endlessBestFloor: state.endlessBestFloor,
       gemExp: { ...state.gemExp }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));

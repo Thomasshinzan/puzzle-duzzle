@@ -7,7 +7,7 @@ import {
   getGemLevelThresholds,
   getSealedSlotIndex,
   getEnhanceCount
-} from "./state.js?v=30";
+} from "./state.js?v=31";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -49,6 +49,7 @@ export function createUI(state, callbacks) {
     rewardGemDesc: document.getElementById("reward-gem-desc"),
     clearOpenDeckBtn: document.getElementById("clear-open-deck-btn"),
     nextStageBtn: document.getElementById("next-stage-btn"),
+    retreatBtn: document.getElementById("retreat-btn"),
     zukanScreen: document.getElementById("zukan-screen"),
     settingsScreen: document.getElementById("settings-screen"),
     navDungeonBtn: document.getElementById("nav-dungeon-btn"),
@@ -59,6 +60,7 @@ export function createUI(state, callbacks) {
     statusLevel: document.getElementById("status-level"),
     statusExp: document.getElementById("status-exp"),
     statusGold: document.getElementById("status-gold"),
+    statusEndless: document.getElementById("status-endless"),
     statusItems: document.getElementById("status-items"),
     zukanGemGrid: document.getElementById("zukan-gem-grid"),
     zukanGemDetail: document.getElementById("zukan-gem-detail"),
@@ -113,8 +115,10 @@ export function createUI(state, callbacks) {
 
   function updateStartProgress() {
     if (!dom.startProgressBadge) return;
-    const totalDungeons = state.dungeons?.length || 0;
-    const clearedCount = (state.dungeons || []).filter(
+    // 無限回廊は「クリア」の概念がないので分母から除く
+    const countable = (state.dungeons || []).filter((d) => !d.endless);
+    const totalDungeons = countable.length;
+    const clearedCount = countable.filter(
       (d) => getDungeonProgress(d.id).cleared
     ).length;
     const gemCount = state.ownedGemIds?.length || 0;
@@ -132,6 +136,10 @@ export function createUI(state, callbacks) {
           : `${state.totalExp}（MAX）`;
     }
     if (dom.statusGold) dom.statusGold.textContent = `${state.totalGold} G`;
+    if (dom.statusEndless) {
+      dom.statusEndless.textContent =
+        state.endlessBestFloor > 0 ? `${state.endlessBestFloor}F` : "未挑戦";
+    }
     if (dom.statusItems) {
       const owned = state.attrKeys.filter((attr) => getEnhanceCount(attr) > 0);
       if (owned.length === 0) {
@@ -148,8 +156,7 @@ export function createUI(state, callbacks) {
     }
   }
 
-  const DUNGEON_HINT_DEFAULT =
-    "挑戦するダンジョンを選択してください（各全5ステージ構成）";
+  const DUNGEON_HINT_DEFAULT = "挑戦するダンジョンを選択してください";
 
   function notifyDungeonHint(text) {
     if (dom.dungeonModalHint) dom.dungeonModalHint.textContent = text;
@@ -164,7 +171,20 @@ export function createUI(state, callbacks) {
       const prog = getDungeonProgress(dungeon.id);
       const totalStages = dungeon.stages.length;
       const stageNum = Math.min(totalStages, (prog.stageIndex ?? 0) + 1);
-      const statusText = prog.cleared ? "★ CLEARED" : `STAGE ${stageNum}/${totalStages}`;
+      const isEndless = dungeon.endless === true;
+      const unlocked =
+        !isEndless ||
+        !dungeon.unlockDungeonId ||
+        getDungeonProgress(dungeon.unlockDungeonId).cleared;
+      const statusText = isEndless
+        ? unlocked
+          ? state.endlessBestFloor > 0
+            ? `最高 ${state.endlessBestFloor}F`
+            : "挑戦可能"
+          : "🔒 LOCKED"
+        : prog.cleared
+          ? "★ CLEARED"
+          : `STAGE ${stageNum}/${totalStages}`;
       const isAdv = dungeon.badge === "ADVANCED";
       const feeText = dungeon.entryFeeGold
         ? `<p class="dungeon-card-desc">💰 参加料 ${dungeon.entryFeeGold}G（所持 ${state.totalGold}G）</p>`
@@ -176,7 +196,7 @@ export function createUI(state, callbacks) {
       btn.innerHTML = `
         <div class="dungeon-card-top">
           <div class="dungeon-card-title-group">
-            <span class="dungeon-type-badge ${isAdv ? "advanced" : ""}">${dungeon.badge || "DUNGEON"}</span>
+            <span class="dungeon-type-badge ${isEndless ? "endless" : isAdv ? "advanced" : ""}">${dungeon.badge || "DUNGEON"}</span>
             <span class="dungeon-card-name">${dungeon.name}</span>
           </div>
           <span class="dungeon-status-pill ${prog.cleared ? "cleared" : ""}">${statusText}</span>
@@ -237,11 +257,19 @@ export function createUI(state, callbacks) {
   }
 
   function renderBattleDialog() {
-    const stage = state.stages[state.stageIndex];
-    if (!stage || !dom.enemyList) return;
-
-    const waveText = `${stage.name} (${state.encounterIndex + 1}/${stage.encounters.length})`;
-    dom.stageLabel.textContent = waveText;
+    const dungeon = state.dungeons[state.dungeonIndex];
+    if (dungeon?.endless) {
+      if (!dom.enemyList) return;
+      const checkpointEvery = state.config?.endless?.checkpointEvery ?? 5;
+      dom.stageLabel.textContent = `無限回廊 ${state.endlessFloor}F${
+        state.endlessFloor % checkpointEvery === 0 ? "（ボス）" : ""
+      }`;
+    } else {
+      const stage = state.stages[state.stageIndex];
+      if (!stage || !dom.enemyList) return;
+      const waveText = `${stage.name} (${state.encounterIndex + 1}/${stage.encounters.length})`;
+      dom.stageLabel.textContent = waveText;
+    }
 
     if (dom.fogStatusBadge) {
       if (state.damageReduction > 0) {
@@ -616,8 +644,8 @@ export function createUI(state, callbacks) {
   function zukanDropHint(gem) {
     if (state.singleColorGemIds.includes(gem.id)) return "最初から所持している";
     if (state.rareGemIds.includes(gem.id))
-      return "ダンジョン3以降のステージクリアでドロップ";
-    return "ダンジョン2以降のステージクリアでドロップ";
+      return "ダンジョン3以降・無限回廊のチェックポイントでドロップ";
+    return "ダンジョン2以降・無限回廊のチェックポイントでドロップ";
   }
 
   function renderZukanDetail() {
@@ -738,7 +766,13 @@ export function createUI(state, callbacks) {
     dropExpGained = 0,
     droppedItem = null,
     playerLevelUp = 0,
-    isFinalStage
+    isFinalStage,
+    // 無限回廊用：文言を直接指定する
+    bannerText = null,
+    titleText = null,
+    summaryText = null,
+    nextBtnText = null,
+    showRetreat = false
   }) {
     if (!dom.clearModal) {
       return false;
@@ -748,21 +782,26 @@ export function createUI(state, callbacks) {
     const resolvedDungeonName = dungeonName || currentDungeon?.name || "ダンジョン";
 
     if (dom.clearBanner) {
-      dom.clearBanner.textContent = isFinalStage ? "DUNGEON CLEAR!" : "STAGE CLEAR!";
+      dom.clearBanner.textContent =
+        bannerText ?? (isFinalStage ? "DUNGEON CLEAR!" : "STAGE CLEAR!");
     }
     if (dom.clearStageName) {
-      dom.clearStageName.textContent = isFinalStage
-        ? `${resolvedDungeonName} 踏破！`
-        : stage.name;
+      dom.clearStageName.textContent =
+        titleText ??
+        (isFinalStage ? `${resolvedDungeonName} 踏破！` : stage.name);
     }
     if (dom.clearSummaryText) {
-      const baseText = isFinalStage
-        ? `獲得 EXP +${expGained} / GOLD +${goldGained} — 全5ステージ制覇！`
-        : `獲得 EXP +${expGained} / GOLD +${goldGained}`;
-      dom.clearSummaryText.textContent =
-        playerLevelUp > 0
-          ? `${baseText} レベルアップ！ Lv${playerLevelUp}になった！`
-          : baseText;
+      if (summaryText != null) {
+        dom.clearSummaryText.textContent = summaryText;
+      } else {
+        const baseText = isFinalStage
+          ? `獲得 EXP +${expGained} / GOLD +${goldGained} — 全5ステージ制覇！`
+          : `獲得 EXP +${expGained} / GOLD +${goldGained}`;
+        dom.clearSummaryText.textContent =
+          playerLevelUp > 0
+            ? `${baseText} レベルアップ！ Lv${playerLevelUp}になった！`
+            : baseText;
+      }
     }
 
     if (droppedItem && dom.rewardGemBox) {
@@ -796,7 +835,11 @@ export function createUI(state, callbacks) {
     }
 
     if (dom.nextStageBtn) {
-      dom.nextStageBtn.textContent = isFinalStage ? "ダンジョン選択へ 🗺️" : "次のステージへ ▶";
+      dom.nextStageBtn.textContent =
+        nextBtnText ?? (isFinalStage ? "ダンジョン選択へ 🗺️" : "次のステージへ ▶");
+    }
+    if (dom.retreatBtn) {
+      dom.retreatBtn.classList.toggle("hidden", !showRetreat);
     }
 
     dom.clearModal.style.zIndex = "100";
@@ -864,6 +907,11 @@ export function createUI(state, callbacks) {
   dom.nextStageBtn?.addEventListener("click", () => {
     hideStageClearModal();
     callbacks.onNextStage?.();
+  });
+
+  dom.retreatBtn?.addEventListener("click", () => {
+    hideStageClearModal();
+    callbacks.onRetreat?.();
   });
 
   bindBattleSlotDragEvents();
