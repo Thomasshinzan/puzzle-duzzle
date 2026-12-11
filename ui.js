@@ -8,7 +8,7 @@ import {
   getSealedSlotIndex,
   getEnhanceCount,
   getEquipInventoryCount
-} from "./state.js?v=33";
+} from "./state.js?v=34";
 
 export function createUI(state, callbacks) {
   const dom = {

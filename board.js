@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=33";
+import { state, wait } from "./state.js?v=34";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -343,8 +343,10 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         (idx) => state.board[idx]?.attr === "poison"
       ).length;
 
-      [...matched, ...shapeConsumed, ...swept].forEach((idx) => {
+      // 形判定タイルはマッチと重なることがある（炎壁は全て重なる）ので重複を除く
+      [...new Set([...matched, ...shapeConsumed, ...swept])].forEach((idx) => {
         const tileObj = state.board[idx];
+        if (!tileObj) return;
         const el = state.tileEls.get(tileObj.uid);
         if (el) el.remove();
         state.tileEls.delete(tileObj.uid);
