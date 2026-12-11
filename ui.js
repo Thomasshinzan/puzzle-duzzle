@@ -7,7 +7,7 @@ import {
   getGemLevelThresholds,
   getSealedSlotIndex,
   getEnhanceCount
-} from "./state.js?v=31";
+} from "./state.js?v=32";
 
 export function createUI(state, callbacks) {
   const dom = {

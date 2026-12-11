@@ -385,24 +385,37 @@
 }
 
 /* ===== 護符編成画面 ===== */
+/* スロットと詳細は固定し、魔石一覧だけがスクロールする */
 .deck-screen {
   position: fixed;
   inset: 0;
   z-index: 200;
   background: var(--bg-dark);
-  overflow-y: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .deck-screen-inner {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: 16px 14px 32px;
+  padding: 16px 14px 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .deck-gem-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+  align-content: start;
 }
 
 .gem-grid-card {

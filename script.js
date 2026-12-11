@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=31";
-import { createUI } from "./ui.js?v=31";
-import { createBoardController } from "./board.js?v=31";
+} from "./state.js?v=32";
+import { createUI } from "./ui.js?v=32";
+import { createBoardController } from "./board.js?v=32";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -107,10 +107,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=31"),
-    loadJsonSafe("./monsters.json?v=31"),
-    loadJsonSafe("./gems.json?v=31"),
-    loadJsonSafe("./stages.json?v=31", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=32"),
+    loadJsonSafe("./monsters.json?v=32"),
+    loadJsonSafe("./gems.json?v=32"),
+    loadJsonSafe("./stages.json?v=32", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
