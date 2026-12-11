@@ -130,7 +130,7 @@
       },
       "icon": "🌋",
       "type": "attack",
-      "basePower": 360,
+      "basePower": 430,
       "description": "火3個＋自然3個以上で発動。大森林火災の業火。"
     },
     {
@@ -146,7 +146,7 @@
       },
       "icon": "🌗",
       "type": "attack",
-      "basePower": 420,
+      "basePower": 500,
       "description": "光3個＋闇3個以上で発動。混沌の衝撃波。"
     },
     {
@@ -213,7 +213,7 @@
       },
       "icon": "🌊",
       "type": "aoe",
-      "basePower": 280,
+      "basePower": 340,
       "description": "水3個＋闇3個以上で発動。敵全体に幻影の激流で攻撃。"
     },
     {
@@ -229,7 +229,7 @@
       },
       "icon": "☄️",
       "type": "attack",
-      "basePower": 480,
+      "basePower": 570,
       "description": "火3個＋光3個以上で発動。古竜の星炎を放つ超火力魔法。"
     },
     {
@@ -263,7 +263,7 @@
       },
       "icon": "👹",
       "type": "aoe",
-      "basePower": 400,
+      "basePower": 480,
       "description": "火4個＋闇4個以上で発動。焦熱の地獄で敵全体に大ダメージを与える。"
     }
   ],
@@ -279,7 +279,7 @@
       },
       "icon": "❤️‍🔥",
       "type": "aoe",
-      "basePower": 300,
+      "basePower": 380,
       "shape": "row",
       "description": "火タイルを横一列（6個）そろえて消すと発動。炎の壁で敵全体を攻撃。"
     },
@@ -294,7 +294,7 @@
       },
       "icon": "🧊",
       "type": "attack",
-      "basePower": 240,
+      "basePower": 290,
       "shape": "square",
       "description": "水タイル4個を正方形（2×2）にそろえて消すと発動。氷の岩で攻撃。"
     },
@@ -376,7 +376,7 @@
       },
       "icon": "🐺",
       "type": "aoe",
-      "basePower": 420,
+      "basePower": 500,
       "description": "自然3個＋闇4個以上で発動。地獄の猟犬を召喚し、敵全体を攻撃。"
     },
     {
@@ -394,7 +394,7 @@
       },
       "icon": "🌀",
       "type": "attack",
-      "basePower": 600,
+      "basePower": 720,
       "description": "水3個＋自然3個＋闇3個以上で発動。大渦巻で敵1体に大ダメージを与える。"
     }
   ]
