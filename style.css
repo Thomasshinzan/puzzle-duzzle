@@ -1,5 +1,5 @@
-@import url("./components.css?v=32");
-@import url("./modals.css?v=32");
+@import url("./components.css?v=33");
+@import url("./modals.css?v=33");
 
 :root {
   --bg-dark: #11131a;
@@ -102,6 +102,15 @@ html, body {
   flex-direction: column;
   gap: 10px;
   margin-top: 6px;
+}
+
+.start-menu-row {
+  display: flex;
+  gap: 10px;
+}
+
+.start-menu-row .start-btn {
+  flex: 1;
 }
 
 .start-btn {

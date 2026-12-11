@@ -199,7 +199,7 @@
       "id": "dungeon_special",
       "name": "特別ダンジョン：強化の試練",
       "badge": "SPECIAL",
-      "description": "参加料1,500G。各地の精鋭が集う試練。各ステージクリアで魔石強化アイテムが手に入る。",
+      "description": "参加料1,500G。各地の精鋭が集う試練。各ステージクリアで装備が手に入る。",
       "entryFeeGold": 1500,
       "dropType": "enhanceItem",
       "stages": [

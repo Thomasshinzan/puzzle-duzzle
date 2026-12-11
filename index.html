@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Puzzle Duzzle</title>
-  <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=33" />
 </head>
 <body>
   <!-- ステータス画面（ホーム） -->
@@ -36,7 +36,7 @@
           <strong id="status-endless">未挑戦</strong>
         </div>
         <div class="status-items">
-          <div class="status-items-title">強化アイテム（属性を含む魔石の効果 +5%/個）</div>
+          <div class="status-items-title">装備（属性を含む魔石の効果 +5%/個）</div>
           <div id="status-items" class="status-items-list">なし</div>
         </div>
       </div>
@@ -45,9 +45,14 @@
         <button id="nav-dungeon-btn" type="button" class="start-btn start-btn-primary">
           🗺️ ダンジョンへ
         </button>
-        <button id="start-edit-btn" type="button" class="start-btn start-btn-secondary">
-          🔮 護符編集
-        </button>
+        <div class="start-menu-row">
+          <button id="start-edit-btn" type="button" class="start-btn start-btn-secondary">
+            🔮 護符
+          </button>
+          <button id="nav-equip-btn" type="button" class="start-btn start-btn-secondary">
+            ⚔️ 装備
+          </button>
+        </div>
         <button id="nav-zukan-btn" type="button" class="start-btn start-btn-secondary">
           📖 魔石図鑑
         </button>
@@ -75,6 +80,27 @@
       <div id="zukan-gem-detail" class="deck-gem-detail"></div>
 
       <div id="zukan-gem-grid" class="deck-gem-grid"></div>
+    </div>
+  </div>
+
+  <!-- 装備画面 -->
+  <div id="equip-screen" class="deck-screen hidden">
+    <div class="deck-screen-inner">
+      <div class="modal-header">
+        <h2 class="modal-title">装備</h2>
+        <div class="modal-header-actions">
+          <button id="equip-back-btn" type="button" class="modal-close-btn">戻る</button>
+        </div>
+      </div>
+
+      <p class="modal-hint">
+        装備スロットは5つ。同じ属性を重ねるほど効果アップ（その属性を含む魔石 +5%/個）
+      </p>
+      <p id="equip-gold" class="modal-hint">所持ゴールド 0 G</p>
+
+      <div id="equip-slots" class="equip-slots"></div>
+
+      <div id="equip-list" class="equip-list"></div>
     </div>
   </div>
 
@@ -223,6 +249,6 @@
     </div>
   </div>
 
-  <script type="module" src="script.js?v=32"></script>
+  <script type="module" src="script.js?v=33"></script>
 </body>
 </html>

@@ -72,7 +72,8 @@ export const state = {
   stageGold: 0,
   totalExp: 0,
   totalGold: 0,
-  enhanceItems: {},
+  equipInventory: {},
+  equippedItems: [null, null, null, null, null],
   gemLevels: {},
   gemExp: {},
   cols: 6,
@@ -137,7 +138,8 @@ export function saveGameProgress() {
       equippedGemIds: state.slots.map((g) => (g ? g.id : null)),
       totalExp: state.totalExp,
       totalGold: state.totalGold,
-      enhanceItems: { ...state.enhanceItems },
+      equipInventory: { ...state.equipInventory },
+      equippedItems: [...state.equippedItems],
       endlessBestFloor: state.endlessBestFloor,
       gemExp: { ...state.gemExp }
     };
@@ -224,19 +226,25 @@ export function getGemPowerMultiplier(gemId) {
   return (1 + 0.05 * (getGemLevel(gemId) - 1)) * getEnhanceMultiplier(gem);
 }
 
-// 強化アイテム：その魔石が含む属性のアイテム1個につき効果+5%（複数属性は加算）。
+// 装備：スロットにセットした装備1個につき、その属性を含む魔石の効果+5%（複数属性は加算）。
 // 同一ターンに同じ属性のマナは最初の魔石が全消費するため、二重取りにはならない
 export function getEnhanceMultiplier(gem) {
   if (!gem) return 1;
-  const total = (gem.attributes || []).reduce(
-    (sum, attr) => sum + (state.enhanceItems?.[attr] ?? 0),
-    0
-  );
+  const attrs = gem.attributes || [];
+  const total = (state.equippedItems || []).filter((attr) =>
+    attrs.includes(attr)
+  ).length;
   return 1 + 0.05 * total;
 }
 
+// その属性の装備を何個セットしているか
 export function getEnhanceCount(attr) {
-  return state.enhanceItems?.[attr] ?? 0;
+  return (state.equippedItems || []).filter((a) => a === attr).length;
+}
+
+// 未装備の所持数
+export function getEquipInventoryCount(attr) {
+  return state.equipInventory?.[attr] ?? 0;
 }
 
 // 魔石封印：封印スキル持ちの敵が生きている間、左端の装備中スロットが使用不可になる

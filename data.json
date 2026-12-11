@@ -105,5 +105,9 @@
     "atkPerFloor": 0.03,
     "checkpointEvery": 5,
     "itemDropRate": 0.3
+  },
+  "equipment": {
+    "slots": 5,
+    "sellPrice": 100
   }
 }

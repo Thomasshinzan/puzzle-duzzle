@@ -18,9 +18,9 @@ import {
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
   getSealedSlotIndex
-} from "./state.js?v=32";
-import { createUI } from "./ui.js?v=32";
-import { createBoardController } from "./board.js?v=32";
+} from "./state.js?v=33";
+import { createUI } from "./ui.js?v=33";
+import { createBoardController } from "./board.js?v=33";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -85,6 +85,27 @@ const ui = createUI(state, {
     ui.showStartScreen();
     state.isBusy = false;
   },
+  onEquipItem(attr) {
+    const emptyIdx = state.equippedItems.indexOf(null);
+    if (emptyIdx === -1) return;
+    if ((state.equipInventory[attr] ?? 0) <= 0) return;
+    state.equipInventory[attr] -= 1;
+    state.equippedItems[emptyIdx] = attr;
+    saveGameProgress();
+  },
+  onUnequipItem(attr) {
+    const idx = state.equippedItems.indexOf(attr);
+    if (idx === -1) return;
+    state.equippedItems[idx] = null;
+    state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
+    saveGameProgress();
+  },
+  onSellItem(attr) {
+    if ((state.equipInventory[attr] ?? 0) <= 0) return;
+    state.equipInventory[attr] -= 1;
+    state.totalGold += state.config?.equipment?.sellPrice ?? 100;
+    saveGameProgress();
+  },
   onResetSave() {
     resetAllProgress({ returnToTitle: true });
   }
@@ -107,10 +128,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=32"),
-    loadJsonSafe("./monsters.json?v=32"),
-    loadJsonSafe("./gems.json?v=32"),
-    loadJsonSafe("./stages.json?v=32", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=33"),
+    loadJsonSafe("./monsters.json?v=33"),
+    loadJsonSafe("./gems.json?v=33"),
+    loadJsonSafe("./stages.json?v=33", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -180,7 +201,15 @@ async function init() {
     state.dungeonProgress = saved.dungeonProgress || {};
     state.totalExp = saved.totalExp ?? 0;
     state.totalGold = saved.totalGold ?? 0;
-    state.enhanceItems = saved.enhanceItems ?? {};
+    // 装備：旧形式（enhanceItems=所持数）のセーブは未装備の所持品として引き継ぐ
+    state.equipInventory = saved.equipInventory ?? saved.enhanceItems ?? {};
+    state.equippedItems = Array.isArray(saved.equippedItems)
+      ? [...saved.equippedItems]
+      : [];
+    const equipSlotCount = state.config?.equipment?.slots ?? 5;
+    while (state.equippedItems.length < equipSlotCount) {
+      state.equippedItems.push(null);
+    }
     state.endlessBestFloor = saved.endlessBestFloor ?? 0;
     // 魔石の経験値：新形式（gemExp）があればそれを使い、旧形式（gemLevels）しかなければ換算する
     if (saved.gemExp) {
@@ -237,7 +266,8 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   applyInitialLoadout();
   state.totalExp = 0;
   state.totalGold = 0;
-  state.enhanceItems = {};
+  state.equipInventory = {};
+  state.equippedItems = new Array(state.config?.equipment?.slots ?? 5).fill(null);
   state.endlessFloor = 0;
   state.endlessPendingExp = 0;
   state.endlessPendingGold = 0;
@@ -444,14 +474,14 @@ function bankRewards(exp, gold) {
   return playerLevelUp;
 }
 
-// チェックポイントのドロップ抽選：強化アイテム30% / 魔石70%（ダンジョン3以降プール）
+// チェックポイントのドロップ抽選：装備30% / 魔石70%（ダンジョン3以降プール）
 function rollCheckpointDrop() {
   const itemRate = state.config?.endless?.itemDropRate ?? 0.3;
   if (Math.random() < itemRate) {
     const attr =
       state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
-    state.enhanceItems[attr] = (state.enhanceItems[attr] ?? 0) + 1;
-    return { droppedItem: { attr, count: state.enhanceItems[attr] } };
+    state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
+    return { droppedItem: { attr, count: state.equipInventory[attr] } };
   }
   const pool = [...state.multiColorGemIds, ...state.rareGemIds];
   if (pool.length === 0) return {};
@@ -889,19 +919,19 @@ async function executeAmuletSequence(totalCombo) {
 
     // ドロップ報酬：ダンジョン1は固定報酬、ダンジョン2以降は多色魔石からランダム
     // すでに持っている魔石が出たら、その魔石の経験値になり、貯まるとレベルアップする
-    // 特別ダンジョンでは魔石ではなく強化アイテム（ランダムな属性）がドロップする
+    // 特別ダンジョンでは魔石ではなく装備（ランダムな属性）がドロップする
     let droppedGem = null;
     let isNewGem = false;
     let dropLevel = 0;
     let dropExpGained = 0;
     let droppedItem = null;
-    // 特別ダンジョン：確率で強化アイテム、それ以外は通常の魔石ドロップ（D3以降プール）
+    // 特別ダンジョン：確率で装備、それ以外は通常の魔石ドロップ（D3以降プール）
     const itemDropRate = state.config?.specialItemDropRate ?? 0.3;
     if (dungeon.dropType === "enhanceItem" && Math.random() < itemDropRate) {
       const attr =
         state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
-      state.enhanceItems[attr] = (state.enhanceItems[attr] ?? 0) + 1;
-      droppedItem = { attr, count: state.enhanceItems[attr] };
+      state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
+      droppedItem = { attr, count: state.equipInventory[attr] };
     } else if (state.dungeonIndex === 0) {
       const rewardId = stage.rewardGemId;
       droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
@@ -979,7 +1009,7 @@ async function executeAmuletSequence(totalCombo) {
 
     if (!modalShown) {
       const itemMsg = droppedItem
-        ? `【${state.config?.attributes?.[droppedItem.attr]?.label ?? droppedItem.attr}の強化アイテム】を獲得！`
+        ? `【${state.config?.attributes?.[droppedItem.attr]?.label ?? droppedItem.attr}の装備】を獲得！`
         : "";
       const rewardMsg =
         itemMsg ||
