@@ -108,6 +108,96 @@
   },
   "equipment": {
     "slots": 5,
-    "sellPrice": 100
+    "sellPrice": 100,
+    "types": [
+      {
+        "id": "ring",
+        "name": "指輪",
+        "icon": "💍"
+      },
+      {
+        "id": "robe",
+        "name": "ローブ",
+        "icon": "👘"
+      },
+      {
+        "id": "glove",
+        "name": "手袋",
+        "icon": "🧤"
+      },
+      {
+        "id": "pendant",
+        "name": "ペンダント",
+        "icon": "📿"
+      },
+      {
+        "id": "mantle",
+        "name": "マント",
+        "icon": "🧥"
+      }
+    ],
+    "effects": [
+      {
+        "id": "fire",
+        "prefix": "火の",
+        "kind": "attr",
+        "attr": "fire",
+        "bonus": 0.05
+      },
+      {
+        "id": "water",
+        "prefix": "水の",
+        "kind": "attr",
+        "attr": "water",
+        "bonus": 0.05
+      },
+      {
+        "id": "nature",
+        "prefix": "自然の",
+        "kind": "attr",
+        "attr": "nature",
+        "bonus": 0.05
+      },
+      {
+        "id": "light",
+        "prefix": "光の",
+        "kind": "attr",
+        "attr": "light",
+        "bonus": 0.05
+      },
+      {
+        "id": "dark",
+        "prefix": "闇の",
+        "kind": "attr",
+        "attr": "dark",
+        "bonus": 0.05
+      },
+      {
+        "id": "toki",
+        "prefix": "刻の",
+        "kind": "time",
+        "seconds": 1
+      },
+      {
+        "id": "magic",
+        "prefix": "魔法の",
+        "kind": "guard",
+        "reduction": 0.05
+      },
+      {
+        "id": "holy",
+        "prefix": "聖なる",
+        "kind": "holy",
+        "lightBonus": 0.1,
+        "darkBonus": -0.1
+      },
+      {
+        "id": "cursed",
+        "prefix": "呪いの",
+        "kind": "cursed",
+        "darkBonus": 0.5,
+        "stackable": false
+      }
+    ]
   }
 }

@@ -17,10 +17,16 @@ import {
   getPlayerMaxHp,
   getPlayerDamageMultiplier,
   getGemPowerMultiplier,
-  getSealedSlotIndex
-} from "./state.js?v=35";
-import { createUI } from "./ui.js?v=35";
-import { createBoardController } from "./board.js?v=35";
+  getSealedSlotIndex,
+  getMoveTimeSec,
+  getGuardReduction,
+  getEquipTypes,
+  getEquipEffects,
+  getEquipItemDef,
+  getEquippedEffectCount
+} from "./state.js?v=36";
+import { createUI } from "./ui.js?v=36";
+import { createBoardController } from "./board.js?v=36";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -85,24 +91,31 @@ const ui = createUI(state, {
     ui.showStartScreen();
     state.isBusy = false;
   },
-  onEquipItem(attr) {
-    const emptyIdx = state.equippedItems.indexOf(null);
-    if (emptyIdx === -1) return;
-    if ((state.equipInventory[attr] ?? 0) <= 0) return;
-    state.equipInventory[attr] -= 1;
-    state.equippedItems[emptyIdx] = attr;
+  onEquipItem(itemId) {
+    const def = getEquipItemDef(itemId);
+    if (!def) return;
+    if ((state.equipInventory[itemId] ?? 0) <= 0) return;
+    const slotIdx = getEquipTypes().findIndex((t) => t.id === def.type.id);
+    if (slotIdx === -1) return;
+    // 同じ種類の装備があれば外して入れ替える
+    const current = state.equippedItems[slotIdx];
+    if (current) {
+      state.equipInventory[current] = (state.equipInventory[current] ?? 0) + 1;
+    }
+    state.equipInventory[itemId] -= 1;
+    state.equippedItems[slotIdx] = itemId;
     saveGameProgress();
   },
-  onUnequipItem(attr) {
-    const idx = state.equippedItems.indexOf(attr);
+  onUnequipItem(itemId) {
+    const idx = state.equippedItems.indexOf(itemId);
     if (idx === -1) return;
     state.equippedItems[idx] = null;
-    state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
+    state.equipInventory[itemId] = (state.equipInventory[itemId] ?? 0) + 1;
     saveGameProgress();
   },
-  onSellItem(attr) {
-    if ((state.equipInventory[attr] ?? 0) <= 0) return;
-    state.equipInventory[attr] -= 1;
+  onSellItem(itemId) {
+    if ((state.equipInventory[itemId] ?? 0) <= 0) return;
+    state.equipInventory[itemId] -= 1;
     state.totalGold += state.config?.equipment?.sellPrice ?? 100;
     saveGameProgress();
   },
@@ -128,10 +141,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=35"),
-    loadJsonSafe("./monsters.json?v=35"),
-    loadJsonSafe("./gems.json?v=35"),
-    loadJsonSafe("./stages.json?v=35", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=36"),
+    loadJsonSafe("./monsters.json?v=36"),
+    loadJsonSafe("./gems.json?v=36"),
+    loadJsonSafe("./stages.json?v=36", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -201,14 +214,23 @@ async function init() {
     state.dungeonProgress = saved.dungeonProgress || {};
     state.totalExp = saved.totalExp ?? 0;
     state.totalGold = saved.totalGold ?? 0;
-    // 装備：旧形式（enhanceItems=所持数）のセーブは未装備の所持品として引き継ぐ
-    state.equipInventory = saved.equipInventory ?? saved.enhanceItems ?? {};
-    state.equippedItems = Array.isArray(saved.equippedItems)
-      ? [...saved.equippedItems]
-      : [];
-    const equipSlotCount = state.config?.equipment?.slots ?? 5;
-    while (state.equippedItems.length < equipSlotCount) {
-      state.equippedItems.push(null);
+    // 装備：種類×効果のitemId形式のみ有効（旧形式のセーブは引き継がない）
+    state.equipInventory = {};
+    Object.entries(saved.equipInventory ?? {}).forEach(([itemId, count]) => {
+      if (getEquipItemDef(itemId) && count > 0) {
+        state.equipInventory[itemId] = count;
+      }
+    });
+    state.equippedItems = new Array(getEquipTypes().length).fill(null);
+    if (Array.isArray(saved.equippedItems)) {
+      saved.equippedItems.forEach((itemId) => {
+        const def = getEquipItemDef(itemId);
+        if (!def) return;
+        const slotIdx = getEquipTypes().findIndex((t) => t.id === def.type.id);
+        if (slotIdx >= 0 && !state.equippedItems[slotIdx]) {
+          state.equippedItems[slotIdx] = itemId;
+        }
+      });
     }
     state.endlessBestFloor = saved.endlessBestFloor ?? 0;
     // 魔石の経験値：新形式（gemExp）があればそれを使い、旧形式（gemLevels）しかなければ換算する
@@ -267,7 +289,7 @@ function resetAllProgress({ returnToTitle = false } = {}) {
   state.totalExp = 0;
   state.totalGold = 0;
   state.equipInventory = {};
-  state.equippedItems = new Array(state.config?.equipment?.slots ?? 5).fill(null);
+  state.equippedItems = new Array(getEquipTypes().length || 5).fill(null);
   state.endlessFloor = 0;
   state.endlessPendingExp = 0;
   state.endlessPendingGold = 0;
@@ -474,14 +496,29 @@ function bankRewards(exp, gold) {
   return playerLevelUp;
 }
 
+// 装備ドロップ：効果×種類のランダムな組み合わせを未装備の所持品に加える
+function rollRandomEquipItem() {
+  const effects = getEquipEffects();
+  const types = getEquipTypes();
+  const effect = effects[Math.floor(Math.random() * effects.length)];
+  const type = types[Math.floor(Math.random() * types.length)];
+  const itemId = `${effect.id}:${type.id}`;
+  state.equipInventory[itemId] = (state.equipInventory[itemId] ?? 0) + 1;
+  return { itemId, count: state.equipInventory[itemId] };
+}
+
+// 呪いの装備：ステージ（フロア）クリア時にHPが半分になる（最低1、重ねても1回）
+function applyCursedHpHalving() {
+  if (getEquippedEffectCount("cursed") === 0) return false;
+  state.playerHp = Math.max(1, Math.floor(state.playerHp / 2));
+  return true;
+}
+
 // チェックポイントのドロップ抽選：装備30% / 魔石70%（ダンジョン3以降プール）
 function rollCheckpointDrop() {
   const itemRate = state.config?.endless?.itemDropRate ?? 0.3;
   if (Math.random() < itemRate) {
-    const attr =
-      state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
-    state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
-    return { droppedItem: { attr, count: state.equipInventory[attr] } };
+    return { droppedItem: rollRandomEquipItem() };
   }
   const pool = [...state.multiColorGemIds, ...state.rareGemIds];
   if (pool.length === 0) return {};
@@ -527,6 +564,7 @@ async function handleEndlessFloorClear() {
     state.endlessPendingGold = 0;
     drop = rollCheckpointDrop();
   }
+  const cursedHalved = applyCursedHpHalving();
   saveGameProgress();
 
   const summaryText = isCheckpoint
@@ -536,9 +574,9 @@ async function handleEndlessFloorClear() {
     bannerText: isCheckpoint ? "CHECKPOINT!" : "FLOOR CLEAR!",
     titleText: `無限回廊 ${floor}F クリア！`,
     summaryText:
-      playerLevelUp > 0
-        ? `${summaryText} レベルアップ！ Lv${playerLevelUp}になった！`
-        : summaryText,
+      summaryText +
+      (playerLevelUp > 0 ? ` レベルアップ！ Lv${playerLevelUp}になった！` : "") +
+      (cursedHalved ? ` 呪いの装備でHPが半分になった（残り${state.playerHp}）` : ""),
     nextBtnText: `次のフロア（${floor + 1}F）へ ▶`,
     showRetreat: true,
     droppedGem: drop.droppedGem ?? null,
@@ -589,7 +627,7 @@ function renderAll() {
   ui.renderManaPool();
   ui.renderSpellSlots();
   ui.renderPlayerHp();
-  ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+  ui.updateMoveTimer(getMoveTimeSec(), getMoveTimeSec());
   boardCtrl.renderBoard();
 }
 
@@ -816,10 +854,24 @@ async function executeAmuletSequence(totalCombo) {
         targetEnemy.hp = Math.max(0, targetEnemy.hp - damage);
         ui.flashEnemyHit(targetIdx);
 
+        // 複合効果：遅延（魔蔓）・回復（命雫）
+        let riderTag = "";
+        if (gem.delayTurns && targetEnemy.hp > 0) {
+          targetEnemy.currentTurn += gem.delayTurns;
+          riderTag += ` 行動を${gem.delayTurns}ターン遅らせた！`;
+        }
+        if (gem.healPower) {
+          const rawHeal = Math.round(
+            gem.healPower * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
+          );
+          state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
+          riderTag += ` HP ${rawHeal}回復！`;
+        }
+
         const affinityTag =
           affinityMult > 1 ? "【弱点1.5倍!】" : affinityMult < 1 ? "【半減0.5倍】" : "";
         ui.setLog(
-          `[${i + 1}] ${gem.name}発動！${targetEnemy.name}に${affinityTag} ${damage}ダメージ！`
+          `[${i + 1}] ${gem.name}発動！${targetEnemy.name}に${affinityTag} ${damage}ダメージ！${riderTag}`
         );
 
         if (targetEnemy.hp === 0 && !targetEnemy.rewardClaimed) {
@@ -928,10 +980,7 @@ async function executeAmuletSequence(totalCombo) {
     // 特別ダンジョン：確率で装備、それ以外は通常の魔石ドロップ（D3以降プール）
     const itemDropRate = state.config?.specialItemDropRate ?? 0.3;
     if (dungeon.dropType === "enhanceItem" && Math.random() < itemDropRate) {
-      const attr =
-        state.attrKeys[Math.floor(Math.random() * state.attrKeys.length)];
-      state.equipInventory[attr] = (state.equipInventory[attr] ?? 0) + 1;
-      droppedItem = { attr, count: state.equipInventory[attr] };
+      droppedItem = rollRandomEquipItem();
     } else if (state.dungeonIndex === 0) {
       const rewardId = stage.rewardGemId;
       droppedGem = rewardId ? state.gemMap.get(rewardId) : null;
@@ -991,6 +1040,7 @@ async function executeAmuletSequence(totalCombo) {
         cleared: prevProg.cleared
       };
     }
+    const cursedHalved = applyCursedHpHalving();
     saveGameProgress();
 
     const modalShown = ui.showStageClearModal({
@@ -1004,12 +1054,15 @@ async function executeAmuletSequence(totalCombo) {
       dropExpGained,
       droppedItem,
       playerLevelUp,
-      isFinalStage
+      isFinalStage,
+      summaryNote: cursedHalved
+        ? `呪いの装備でHPが半分になった（残り${state.playerHp}）`
+        : null
     });
 
     if (!modalShown) {
       const itemMsg = droppedItem
-        ? `【${state.config?.attributes?.[droppedItem.attr]?.label ?? droppedItem.attr}の装備】を獲得！`
+        ? `【${getEquipItemDef(droppedItem.itemId)?.name ?? "装備"}】を獲得！`
         : "";
       const rewardMsg =
         itemMsg ||
@@ -1112,7 +1165,11 @@ async function advanceEnemyTurns() {
       const growthPct = Math.round((getEnemyGrowthMultiplier() - 1) * 100);
       const growthTag = growthPct > 0 ? `（凶暴化+${growthPct}%）` : "";
       const reduction = state.damageReduction;
-      const finalDamage = Math.max(1, Math.round(rawAttack * (1 - reduction)));
+      // 魔法の装備：防御魔石の軽減のあとにさらに軽減する
+      const finalDamage = Math.max(
+        1,
+        Math.round(rawAttack * (1 - reduction) * (1 - getGuardReduction()))
+      );
 
       if (state.absorbShield) {
         // 聖水の衣：ダメージを受けず、同じ分だけHPを回復する

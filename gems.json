@@ -396,6 +396,55 @@
       "type": "attack",
       "basePower": 720,
       "description": "水3個＋自然3個＋闇3個以上で発動。大渦巻で敵1体に大ダメージを与える。"
+    },
+    {
+      "id": "gem_flamesphere",
+      "name": "炎球",
+      "attributes": [
+        "fire"
+      ],
+      "requirements": {
+        "fire": 9
+      },
+      "icon": "🟠",
+      "type": "aoe",
+      "basePower": 900,
+      "shape": "block",
+      "description": "火タイルを縦横3×3に並べると発動。炎の球で敵全体を攻撃。"
+    },
+    {
+      "id": "gem_tangler",
+      "name": "魔蔓",
+      "attributes": [
+        "dark",
+        "nature"
+      ],
+      "requirements": {
+        "dark": 3,
+        "nature": 3
+      },
+      "icon": "🥀",
+      "type": "attack",
+      "basePower": 450,
+      "delayTurns": 2,
+      "description": "闇3個＋自然3個以上で発動。敵1体にダメージを与え、行動を2ターン遅らせる。"
+    },
+    {
+      "id": "gem_naturalblessing",
+      "name": "命雫",
+      "attributes": [
+        "light",
+        "nature"
+      ],
+      "requirements": {
+        "light": 3,
+        "nature": 3
+      },
+      "icon": "💚",
+      "type": "attack",
+      "basePower": 400,
+      "healPower": 250,
+      "description": "光3個＋自然3個以上で発動。敵1体にダメージを与え、HPを回復する。"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { state, wait } from "./state.js?v=35";
+import { state, wait, getMoveTimeSec } from "./state.js?v=36";
 
 export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
   function randomAttr() {
@@ -107,9 +107,9 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
     const tick = (now) => {
       if (!state.turnTimerActive || state.isBusy) return;
       const elapsedSec = (now - state.moveStartTime) / 1000;
-      const remainingSec = state.moveTimeSec - elapsedSec;
+      const remainingSec = getMoveTimeSec() - elapsedSec;
 
-      ui.updateMoveTimer(remainingSec, state.moveTimeSec);
+      ui.updateMoveTimer(remainingSec, getMoveTimeSec());
 
       if (remainingSec <= 0) {
         state.timerRafId = null;
@@ -132,7 +132,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
 
     await wait(120);
     await onTurnEnd();
-    ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+    ui.updateMoveTimer(getMoveTimeSec(), getMoveTimeSec());
   }
 
   function bindBoardEvents() {
@@ -148,7 +148,7 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
         state.turnTimerActive = false;
         await wait(120);
         await onTurnEnd();
-        ui.updateMoveTimer(state.moveTimeSec, state.moveTimeSec);
+        ui.updateMoveTimer(getMoveTimeSec(), getMoveTimeSec());
       }
     };
 
@@ -289,6 +289,27 @@ export function createBoardController(puzzleBoardEl, ui, onTurnEnd) {
             if (sq.every((idx) => state.board[idx]?.attr === "water")) {
               state.shapeFlags[squareGem.id] = true;
               sq.forEach((idx) => shapeConsumed.add(idx));
+              found = true;
+            }
+          }
+        }
+      }
+
+      const blockGem = state.slots.find((g) => g && g.shape === "block");
+      if (blockGem && !state.shapeFlags[blockGem.id]) {
+        // 3×3ブロック（炎球）も盤面から直接探す
+        let found = false;
+        for (let r = 0; r < state.rows - 2 && !found; r++) {
+          for (let c = 0; c < state.cols - 2 && !found; c++) {
+            const block = [];
+            for (let dr = 0; dr < 3; dr++) {
+              for (let dc = 0; dc < 3; dc++) {
+                block.push((r + dr) * state.cols + (c + dc));
+              }
+            }
+            if (block.every((idx) => state.board[idx]?.attr === "fire")) {
+              state.shapeFlags[blockGem.id] = true;
+              block.forEach((idx) => shapeConsumed.add(idx));
               found = true;
             }
           }

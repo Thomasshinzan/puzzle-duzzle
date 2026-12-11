@@ -226,25 +226,98 @@ export function getGemPowerMultiplier(gemId) {
   return (1 + 0.05 * (getGemLevel(gemId) - 1)) * getEnhanceMultiplier(gem);
 }
 
-// 装備：スロットにセットした装備1個につき、その属性を含む魔石の効果+5%（複数属性は加算）。
+// 装備：種類（指輪・ローブ等、同じ種類は1つまで）×効果（属性強化・刻の等）の組み合わせ。
+// itemId は "効果id:種類id" 形式。属性強化は重ねがけ可、呪いのだけ重ねがけ不可。
+export function getEquipTypes() {
+  return state.config?.equipment?.types ?? [];
+}
+
+export function getEquipEffects() {
+  return state.config?.equipment?.effects ?? [];
+}
+
+export function getEquipItemDef(itemId) {
+  if (!itemId || !itemId.includes(":")) return null;
+  const [effectId, typeId] = itemId.split(":");
+  const effect = getEquipEffects().find((e) => e.id === effectId);
+  const type = getEquipTypes().find((t) => t.id === typeId);
+  if (!effect || !type) return null;
+  return {
+    itemId,
+    effect,
+    type,
+    name: `${effect.prefix}${type.name}`,
+    description: equipEffectDescription(effect)
+  };
+}
+
+export function equipEffectDescription(effect) {
+  switch (effect.kind) {
+    case "attr": {
+      const label = state.config?.attributes?.[effect.attr]?.label ?? effect.attr;
+      return `${label}属性を含む魔石の効果 +${Math.round(effect.bonus * 100)}%`;
+    }
+    case "time":
+      return `タイル操作時間 +${effect.seconds}秒`;
+    case "guard":
+      return `被ダメージ -${Math.round(effect.reduction * 100)}%`;
+    case "holy":
+      return `光属性魔法 +${Math.round(effect.lightBonus * 100)}%／闇属性魔法 ${Math.round(effect.darkBonus * 100)}%`;
+    case "cursed":
+      return `闇属性魔法 +${Math.round(effect.darkBonus * 100)}%（重ねがけ不可）／ステージクリア時にHP半減`;
+    default:
+      return "";
+  }
+}
+
+// その効果の装備を何個セットしているか
+export function getEquippedEffectCount(effectId) {
+  return (state.equippedItems || []).filter(
+    (itemId) => itemId && itemId.split(":")[0] === effectId
+  ).length;
+}
+
+// 未装備の所持数
+export function getEquipInventoryCount(itemId) {
+  return state.equipInventory?.[itemId] ?? 0;
+}
+
+// 装備による魔石効果の倍率。属性強化は1個につき+5%（複数属性は加算）。
 // 同一ターンに同じ属性のマナは最初の魔石が全消費するため、二重取りにはならない
 export function getEnhanceMultiplier(gem) {
   if (!gem) return 1;
   const attrs = gem.attributes || [];
-  const total = (state.equippedItems || []).filter((attr) =>
-    attrs.includes(attr)
-  ).length;
-  return 1 + 0.05 * total;
+  let bonus = 0;
+  let cursedApplied = false;
+  (state.equippedItems || []).forEach((itemId) => {
+    const def = getEquipItemDef(itemId);
+    if (!def) return;
+    const { effect } = def;
+    if (effect.kind === "attr" && attrs.includes(effect.attr)) {
+      bonus += effect.bonus;
+    } else if (effect.kind === "holy") {
+      if (attrs.includes("light")) bonus += effect.lightBonus;
+      if (attrs.includes("dark")) bonus += effect.darkBonus;
+    } else if (effect.kind === "cursed" && !cursedApplied) {
+      cursedApplied = true;
+      if (attrs.includes("dark")) bonus += effect.darkBonus;
+    }
+  });
+  return 1 + bonus;
 }
 
-// その属性の装備を何個セットしているか
-export function getEnhanceCount(attr) {
-  return (state.equippedItems || []).filter((a) => a === attr).length;
+// 刻の装備による操作時間の延長
+export function getMoveTimeSec() {
+  const toki = getEquipEffects().find((e) => e.kind === "time");
+  const count = toki ? getEquippedEffectCount(toki.id) : 0;
+  return state.moveTimeSec + count * (toki?.seconds ?? 1);
 }
 
-// 未装備の所持数
-export function getEquipInventoryCount(attr) {
-  return state.equipInventory?.[attr] ?? 0;
+// 魔法の装備による被ダメージ軽減率
+export function getGuardReduction() {
+  const magic = getEquipEffects().find((e) => e.kind === "guard");
+  if (!magic) return 0;
+  return getEquippedEffectCount(magic.id) * magic.reduction;
 }
 
 // 魔石封印：封印スキル持ちの敵が生きている間、左端の装備中スロットが使用不可になる

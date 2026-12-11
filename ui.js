@@ -6,9 +6,11 @@ import {
   getGemExp,
   getGemLevelThresholds,
   getSealedSlotIndex,
-  getEnhanceCount,
-  getEquipInventoryCount
-} from "./state.js?v=35";
+  getEquipInventoryCount,
+  getEquipTypes,
+  getEquipItemDef,
+  getEnhanceMultiplier
+} from "./state.js?v=36";
 
 export function createUI(state, callbacks) {
   const dom = {
@@ -127,37 +129,50 @@ export function createUI(state, callbacks) {
       dom.equipGold.textContent = `所持ゴールド ${state.totalGold} G`;
     }
     if (dom.equipSlots) {
-      dom.equipSlots.innerHTML = state.equippedItems
-        .map((attr) => {
-          if (!attr) return `<div class="equip-slot is-empty">空き</div>`;
-          const info = state.config?.attributes?.[attr];
-          return `<div class="equip-slot">${info?.symbol ?? ""}<span>${info?.label ?? attr}の装備</span></div>`;
+      dom.equipSlots.innerHTML = getEquipTypes()
+        .map((type, idx) => {
+          const def = getEquipItemDef(state.equippedItems[idx]);
+          if (!def) {
+            return `<div class="equip-slot is-empty">${type.icon}<span>${type.name}：空き</span></div>`;
+          }
+          return `<div class="equip-slot">${def.type.icon}<span>${def.name}</span></div>`;
         })
         .join("");
     }
     if (dom.equipList) {
       const sellPrice = state.config?.equipment?.sellPrice ?? 100;
-      const hasEmptySlot = state.equippedItems.includes(null);
-      dom.equipList.innerHTML = state.attrKeys
-        .map((attr) => {
-          const info = state.config?.attributes?.[attr];
-          const equippedCount = getEnhanceCount(attr);
-          const inventoryCount = getEquipInventoryCount(attr);
-          return `
+      const ownedIds = new Set([
+        ...Object.keys(state.equipInventory).filter(
+          (itemId) => getEquipInventoryCount(itemId) > 0
+        ),
+        ...state.equippedItems.filter(Boolean)
+      ]);
+      if (ownedIds.size === 0) {
+        dom.equipList.innerHTML = `<p class="deck-detail-empty">装備を所持していない。特別ダンジョンや無限回廊でドロップする。</p>`;
+      } else {
+        dom.equipList.innerHTML = [...ownedIds]
+          .map((itemId) => ({ itemId, def: getEquipItemDef(itemId) }))
+          .filter(({ def }) => def)
+          .sort((a, b) => a.def.name.localeCompare(b.def.name, "ja"))
+          .map(({ itemId, def }) => {
+            const isEquipped = state.equippedItems.includes(itemId);
+            const inventoryCount = getEquipInventoryCount(itemId);
+            return `
           <div class="equip-row">
             <div class="equip-row-info">
-              <span class="equip-row-name">${info?.symbol ?? ""} ${info?.label ?? attr}の装備</span>
-              <span class="equip-row-desc">${info?.label ?? attr}属性を含む魔石の効果 +5%（装備中 ${equippedCount}個 → +${equippedCount * 5}%）</span>
+              <span class="equip-row-name">${def.type.icon} ${def.name}${isEquipped ? "（装備中）" : ""}</span>
+              <span class="equip-row-desc">${def.description}</span>
               <span class="equip-row-count">未装備 ${inventoryCount}個</span>
             </div>
             <div class="equip-row-actions">
-              <button type="button" class="equip-action-btn" data-action="equip" data-attr="${attr}" ${inventoryCount === 0 || !hasEmptySlot ? "disabled" : ""}>装備</button>
-              <button type="button" class="equip-action-btn" data-action="unequip" data-attr="${attr}" ${equippedCount === 0 ? "disabled" : ""}>外す</button>
-              <button type="button" class="equip-action-btn" data-action="sell" data-attr="${attr}" ${inventoryCount === 0 ? "disabled" : ""}>売る ${sellPrice}G</button>
+              <button type="button" class="equip-action-btn" data-action="equip" data-attr="${itemId}" ${inventoryCount === 0 ? "disabled" : ""}>装備</button>
+              <button type="button" class="equip-action-btn" data-action="unequip" data-attr="${itemId}" ${!isEquipped ? "disabled" : ""}>外す</button>
+              <button type="button" class="equip-action-btn" data-action="sell" data-attr="${itemId}" ${inventoryCount === 0 ? "disabled" : ""}>売る ${sellPrice}G</button>
             </div>
           </div>`;
-        })
-        .join("");
+          })
+          .join("");
+      }
     }
   }
 
@@ -195,10 +210,12 @@ export function createUI(state, callbacks) {
         state.endlessBestFloor > 0 ? `${state.endlessBestFloor}F` : "未挑戦";
     }
     if (dom.statusItems) {
-      const equipped = state.attrKeys.filter((attr) => getEnhanceCount(attr) > 0);
-      if (equipped.length === 0) {
-        const inventoryTotal = state.attrKeys.reduce(
-          (sum, attr) => sum + getEquipInventoryCount(attr),
+      const equippedDefs = state.equippedItems
+        .map((itemId) => getEquipItemDef(itemId))
+        .filter(Boolean);
+      if (equippedDefs.length === 0) {
+        const inventoryTotal = Object.values(state.equipInventory).reduce(
+          (sum, count) => sum + count,
           0
         );
         dom.statusItems.textContent =
@@ -206,12 +223,11 @@ export function createUI(state, callbacks) {
             ? `未装備（所持 ${inventoryTotal}個 — 装備画面でセット）`
             : "なし";
       } else {
-        dom.statusItems.innerHTML = equipped
-          .map((attr) => {
-            const info = state.config?.attributes?.[attr];
-            const count = getEnhanceCount(attr);
-            return `<span class="status-item-chip">${info?.symbol ?? ""} ${info?.label ?? attr}の装備 ×${count}（+${count * 5}%）</span>`;
-          })
+        dom.statusItems.innerHTML = equippedDefs
+          .map(
+            (def) =>
+              `<span class="status-item-chip">${def.type.icon} ${def.name}</span>`
+          )
           .join("");
       }
     }
@@ -557,7 +573,9 @@ export function createUI(state, callbacks) {
                     ? `タイル変換`
                     : gem.type === "aquaclothing"
                       ? `ダメ吸収→回復`
-                      : `威力 ${gem.basePower}`;
+                      : `威力 ${gem.basePower}` +
+                        (gem.delayTurns ? `・遅延${gem.delayTurns}T` : "") +
+                        (gem.healPower ? `/癒${gem.healPower}` : "");
     return gem.shape ? `形：${label}` : label;
   }
 
@@ -738,14 +756,11 @@ export function createUI(state, callbacks) {
       nextThreshold != null
         ? `EXP ${exp} / ${nextThreshold}`
         : `EXP ${exp}（MAX）`;
-    const enhanceText = (gem.attributes || [])
-      .map((attr) => {
-        const count = getEnhanceCount(attr);
-        const label = state.config?.attributes?.[attr]?.label ?? attr;
-        return count > 0 ? `${label}装備 +${count * 5}%` : null;
-      })
-      .filter(Boolean)
-      .join(" / ");
+    const equipBonusPct = Math.round((getEnhanceMultiplier(gem) - 1) * 100);
+    const enhanceText =
+      equipBonusPct !== 0
+        ? `装備ボーナス ${equipBonusPct > 0 ? "+" : ""}${equipBonusPct}%`
+        : "";
     const reqText = Object.entries(gem.requirements)
       .map(([attr, cnt]) => `${state.config.attributes[attr].label}×${cnt}`)
       .join(" ");
@@ -833,7 +848,8 @@ export function createUI(state, callbacks) {
     titleText = null,
     summaryText = null,
     nextBtnText = null,
-    showRetreat = false
+    showRetreat = false,
+    summaryNote = null
   }) {
     if (!dom.clearModal) {
       return false;
@@ -859,22 +875,22 @@ export function createUI(state, callbacks) {
           ? `獲得 EXP +${expGained} / GOLD +${goldGained} — 全5ステージ制覇！`
           : `獲得 EXP +${expGained} / GOLD +${goldGained}`;
         dom.clearSummaryText.textContent =
-          playerLevelUp > 0
-            ? `${baseText} レベルアップ！ Lv${playerLevelUp}になった！`
-            : baseText;
+          baseText +
+          (playerLevelUp > 0 ? ` レベルアップ！ Lv${playerLevelUp}になった！` : "") +
+          (summaryNote ? ` ${summaryNote}` : "");
       }
     }
 
     if (droppedItem && dom.rewardGemBox) {
-      const attrInfo = state.config?.attributes?.[droppedItem.attr];
+      const def = getEquipItemDef(droppedItem.itemId);
       dom.rewardGemBox.classList.remove("hidden");
       if (dom.rewardLabel) dom.rewardLabel.textContent = "✨ 装備を入手！";
-      if (dom.rewardGemIcon) dom.rewardGemIcon.textContent = attrInfo?.symbol ?? "✨";
+      if (dom.rewardGemIcon) dom.rewardGemIcon.textContent = def?.type.icon ?? "✨";
       if (dom.rewardGemName) {
-        dom.rewardGemName.textContent = `${attrInfo?.label ?? droppedItem.attr}の装備（未装備 ${droppedItem.count}個）`;
+        dom.rewardGemName.textContent = `${def?.name ?? "装備"}（未装備 ${droppedItem.count}個）`;
       }
       if (dom.rewardGemDesc) {
-        dom.rewardGemDesc.textContent = `装備画面でセットすると、${attrInfo?.label ?? ""}属性を含む魔石の効果 +5%`;
+        dom.rewardGemDesc.textContent = def?.description ?? "";
       }
     } else if (droppedGem && dom.rewardGemBox) {
       dom.rewardGemBox.classList.remove("hidden");
