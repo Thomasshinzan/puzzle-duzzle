@@ -24,9 +24,9 @@ import {
   getEquipEffects,
   getEquipItemDef,
   getEquippedEffectCount
-} from "./state.js?v=36";
-import { createUI } from "./ui.js?v=36";
-import { createBoardController } from "./board.js?v=36";
+} from "./state.js?v=37";
+import { createUI } from "./ui.js?v=37";
+import { createBoardController } from "./board.js?v=37";
 
 const puzzleBoardEl = document.getElementById("puzzle-board");
 
@@ -141,10 +141,10 @@ function buildNormalizedSlots(rawEquippedIds) {
 
 async function init() {
   const [data, monstersData, gemsData, stagesData] = await Promise.all([
-    loadJsonSafe("./data.json?v=36"),
-    loadJsonSafe("./monsters.json?v=36"),
-    loadJsonSafe("./gems.json?v=36"),
-    loadJsonSafe("./stages.json?v=36", { dungeons: DEFAULT_DUNGEONS })
+    loadJsonSafe("./data.json?v=37"),
+    loadJsonSafe("./monsters.json?v=37"),
+    loadJsonSafe("./gems.json?v=37"),
+    loadJsonSafe("./stages.json?v=37", { dungeons: DEFAULT_DUNGEONS })
   ]);
 
   if (!data || !monstersData || !gemsData) {
@@ -888,17 +888,32 @@ async function executeAmuletSequence(totalCombo) {
     } else if (gem.type === "aoe_heal") {
       const { hitCount, blockedCount } = applyAoeDamage(gem, tileScale, comboMultiplier);
       const blockedTag = blockedCount > 0 ? `（${blockedCount}体は属性無効で効かない！）` : "";
-      const rawHeal = Math.round(
-        (gem.healPower ?? 150) * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
-      );
-      state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
-      ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！${blockedTag}`);
+      // 属性無効中は回復も無効
+      if (getNullifiedAttrForGem(gem)) {
+        ui.setLog(`[${i + 1}] ${gem.name}発動！しかし属性無効で回復も効かない！${blockedTag}`);
+      } else {
+        const rawHeal = Math.round(
+          (gem.healPower ?? 150) * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
+        );
+        state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
+        ui.setLog(`[${i + 1}] ${gem.name}発動！全体（${hitCount}体）攻撃＋HP ${rawHeal}回復！${blockedTag}`);
+      }
     } else if (gem.type === "heal") {
-      const rawHeal = Math.round(
-        gem.basePower * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
-      );
-      state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
-      ui.setLog(`[${i + 1}] ${gem.name}発動！(計${consumedTotal}個消費) HP ${rawHeal}回復！`);
+      // 属性無効中は回復も無効
+      const nullifiedAttr = getNullifiedAttrForGem(gem);
+      if (nullifiedAttr) {
+        const nullifyLabel =
+          state.config?.attributes?.[nullifiedAttr]?.label ?? nullifiedAttr;
+        ui.setLog(
+          `[${i + 1}] ${gem.name}発動！しかし${nullifyLabel}属性は無効化されている！`
+        );
+      } else {
+        const rawHeal = Math.round(
+          gem.basePower * tileScale * comboMultiplier * getGemPowerMultiplier(gem.id)
+        );
+        state.playerHp = Math.min(state.playerMaxHp, state.playerHp + rawHeal);
+        ui.setLog(`[${i + 1}] ${gem.name}発動！(計${consumedTotal}個消費) HP ${rawHeal}回復！`);
+      }
     } else if (gem.type === "shield") {
       const baseReduction = gem.reduction ?? 0.5;
       const bonusReduction = Math.min(0.25, extraTiles * 0.05);

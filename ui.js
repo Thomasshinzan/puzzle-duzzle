@@ -10,7 +10,7 @@ import {
   getEquipTypes,
   getEquipItemDef,
   getEnhanceMultiplier
-} from "./state.js?v=36";
+} from "./state.js?v=37";
 
 export function createUI(state, callbacks) {
   const dom = {
